@@ -120,84 +120,118 @@ SELECT count(*) AS repeat_orders,
 FROM ranked WHERE prev IS NOT NULL;
 
 -- building the point in time features 
-CREATE INDEX IF NOT EXISTS idx_oe_cust_time
-ON marts.orders_enriched (customer_unique_id, purchased_at);
 
-DROP TABLE IF EXISTS marts.customer_features_pit;
+DROP TABLE IF EXISTS marts.pit_features;
 
-CREATE TABLE marts.customer_features_pit AS
-WITH snapshots AS (
-    -- 8 monthly snapshots; the last one must be >= 270 days before 2018-10-17
-    SELECT d::date AS snapshot_date
-    FROM generate_series('2017-06-01'::date, '2018-01-01'::date, interval '1 month') d
+CREATE TABLE marts.pit_features AS
+WITH params AS (
+    -- effective end of observation: activity collapses after Aug 2018
+    SELECT '2018-09-01'::date AS data_end
 ),
-orders_known AS (
-    -- only orders placed BEFORE each snapshot
-    SELECT s.snapshot_date, o.customer_unique_id, o.purchased_at, o.payment_total, o.items,
-           CASE WHEN o.delivered_at < s.snapshot_date THEN o.delivered_late END AS delivered_late
+snapshots AS (
+    SELECT d::date AS snapshot_date
+    FROM generate_series('2017-06-01'::date, '2018-03-01'::date, interval '1 month') d
+),
+pay AS (
+    SELECT order_id,
+           max(installments)                  AS installments,
+           bool_or(payment_type = 'credit_card') AS credit_card
+    FROM staging.order_payments
+    GROUP BY order_id
+),
+ord AS (
+    SELECT e.order_id, e.customer_unique_id, e.purchased_at, e.delivered_at,
+           e.payment_total, e.items, e.items_total, e.freight_total, e.delivered_late,
+           c.state, p.installments, p.credit_card
+    FROM marts.orders_enriched e
+    JOIN staging.orders so USING (order_id)
+    JOIN staging.customers c ON c.customer_id = so.customer_id
+    LEFT JOIN pay p USING (order_id)
+    WHERE e.order_status NOT IN ('canceled', 'unavailable')
+),
+known AS (            -- only orders placed BEFORE each snapshot
+    SELECT s.snapshot_date, o.*
     FROM snapshots s
-    JOIN marts.orders_enriched o ON o.purchased_at < s.snapshot_date
-    WHERE o.order_status NOT IN ('canceled', 'unavailable')
+    JOIN ord o ON o.purchased_at < s.snapshot_date
 ),
 feat AS (
     SELECT snapshot_date, customer_unique_id,
-           count(DISTINCT purchased_at::date)      AS frequency,   -- distinct days, ignores split carts
-           sum(payment_total)::numeric(12,2)       AS monetary,
-           avg(payment_total)::numeric(12,2)       AS avg_order_value,
-           sum(items)                              AS total_items,
-           snapshot_date - max(purchased_at)::date AS recency_days,
-           snapshot_date - min(purchased_at)::date AS tenure_days,
-           max(purchased_at)::date                 AS last_order_date,
-           avg(delivered_late::int)::numeric(3,2)  AS late_delivery_rate
-    FROM orders_known
+           count(DISTINCT purchased_at::date)            AS order_days,   -- ignores split carts
+           count(*)                                      AS n_orders,
+           sum(payment_total)::numeric(12,2)             AS monetary,
+           avg(payment_total)::numeric(12,2)             AS avg_order_value,
+           sum(items)                                    AS total_items,
+           snapshot_date - max(purchased_at)::date       AS recency_days,
+           snapshot_date - min(purchased_at)::date       AS tenure_days,
+           (max(purchased_at)::date - min(purchased_at)::date)::numeric
+               / NULLIF(count(DISTINCT purchased_at::date) - 1, 0) AS mean_gap_days,
+           max(purchased_at)::date                       AS last_order_date,  -- used by the label only, NOT a model feature
+           avg(freight_total)::numeric(10,2)             AS avg_freight,
+           (sum(freight_total) / NULLIF(sum(items_total), 0))::numeric(6,3) AS freight_ratio,
+           -- delivery info only if the delivery had already happened at the snapshot
+           avg(extract(epoch FROM delivered_at - purchased_at) / 86400)
+               FILTER (WHERE delivered_at < snapshot_date) AS avg_delivery_days,
+           avg(delivered_late::int)
+               FILTER (WHERE delivered_at < snapshot_date) AS late_delivery_rate,
+           avg(installments)::numeric(5,2)               AS avg_installments,
+           avg(credit_card::int)::numeric(3,2)           AS credit_card_share,
+           (array_agg(state ORDER BY purchased_at DESC))[1] AS state
+    FROM known
     GROUP BY 1, 2
 ),
-rev AS (
-    -- only reviews answered BEFORE the snapshot
-    SELECT s.snapshot_date, o.customer_unique_id,
-           avg(r.review_score)::numeric(3,2) AS avg_review_score
-    FROM snapshots s
-    JOIN staging.order_reviews r ON r.answered_at < s.snapshot_date
-    JOIN marts.orders_enriched o USING (order_id)
-    WHERE o.purchased_at < s.snapshot_date
+rev AS (              -- only reviews answered BEFORE the snapshot
+    SELECT k.snapshot_date, k.customer_unique_id,
+           avg(r.review_score)::numeric(3,2)             AS avg_review_score,
+           avg((r.review_score <= 2)::int)::numeric(3,2) AS low_review_share,
+           count(*)                                      AS n_reviews
+    FROM known k
+    JOIN staging.order_reviews r
+      ON r.order_id = k.order_id AND r.answered_at < k.snapshot_date
     GROUP BY 1, 2
 )
-SELECT f.snapshot_date, f.customer_unique_id, f.frequency, f.monetary, f.avg_order_value,
-       f.total_items, f.recency_days, f.tenure_days, f.late_delivery_rate,
-       r.avg_review_score,
-       -- LABEL: a real return (later calendar day) within 270 days AFTER the snapshot
+SELECT f.*, r.avg_review_score, r.low_review_share, r.n_reviews,
+       -- LABEL (primary): a return on a LATER calendar day within 180 days after the snapshot
        EXISTS (
            SELECT 1 FROM marts.orders_enriched o
            WHERE o.customer_unique_id = f.customer_unique_id
              AND o.purchased_at >= f.snapshot_date
-             AND o.purchased_at <  f.snapshot_date + 270
+             AND o.purchased_at <  f.snapshot_date + 180
              AND o.purchased_at::date > f.last_order_date
              AND o.order_status NOT IN ('canceled', 'unavailable')
-       ) AS bought_again_270d
+       ) AS bought_again_180d,
+       -- LABEL (sensitivity): 270 days, NULL where the window is not fully observable
+       CASE WHEN f.snapshot_date + 270 <= (SELECT data_end FROM params) THEN
+           EXISTS (
+               SELECT 1 FROM marts.orders_enriched o
+               WHERE o.customer_unique_id = f.customer_unique_id
+                 AND o.purchased_at >= f.snapshot_date
+                 AND o.purchased_at <  f.snapshot_date + 270
+                 AND o.purchased_at::date > f.last_order_date
+                 AND o.order_status NOT IN ('canceled', 'unavailable')
+           )
+       END AS bought_again_270d
 FROM feat f
 LEFT JOIN rev r USING (snapshot_date, customer_unique_id);
 
-CREATE INDEX ON marts.customer_features_pit (snapshot_date);
+CREATE INDEX ON marts.pit_features (snapshot_date);
 
----validating the point in time 
---  Leakage check: must return 0 rows
+--vapidationg 
+-- 1. Leakage check: must return 0 rows
 SELECT f.snapshot_date, f.customer_unique_id
-FROM marts.customer_features_pit f
+FROM marts.pit_features f
 JOIN marts.orders_enriched o USING (customer_unique_id)
-GROUP BY f.snapshot_date, f.customer_unique_id, f.frequency
-HAVING f.frequency <> count(DISTINCT o.purchased_at::date)
-        FILTER (WHERE o.purchased_at < f.snapshot_date
-                AND o.order_status NOT IN ('canceled','unavailable'))
+WHERE o.order_status NOT IN ('canceled', 'unavailable')
+GROUP BY f.snapshot_date, f.customer_unique_id, f.order_days
+HAVING f.order_days <> count(DISTINCT o.purchased_at::date)
+                       FILTER (WHERE o.purchased_at < f.snapshot_date)
 LIMIT 10;
 
---  Label rate per snapshot: expect roughly 1-3%, fairly stable
+-- 2. Must match the counts you just got (11172/176 ... 56630/670)
 SELECT snapshot_date, count(*) AS customers,
-       count(*) FILTER (WHERE bought_again_270d) AS positives,
-       round(100.0 * avg(bought_again_270d::int), 2) AS pct_bought_again
-FROM marts.customer_features_pit
-GROUP BY 1 ORDER BY 1;
+       count(*) FILTER (WHERE bought_again_180d) AS positives_180d,
+       round(100.0 * avg(bought_again_180d::int), 2) AS pct_180d,
+       count(bought_again_270d) AS rows_with_270d_label
+FROM marts.pit_features GROUP BY 1 ORDER BY 1;
 
--- 3. Nothing from the future: recency must never be negative
-SELECT count(*) AS bad_rows
-FROM marts.customer_features_pit
-WHERE recency_days < 0 OR tenure_days < 0;
+-- 3. Recency must be at least 1 day (an order can't happen on or after the snapshot)
+SELECT count(*) AS bad_rows FROM marts.pit_features WHERE recency_days < 1 OR tenure_days < 1;
