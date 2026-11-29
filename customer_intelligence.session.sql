@@ -235,3 +235,47 @@ FROM marts.pit_features GROUP BY 1 ORDER BY 1;
 
 -- 3. Recency must be at least 1 day (an order can't happen on or after the snapshot)
 SELECT count(*) AS bad_rows FROM marts.pit_features WHERE recency_days < 1 OR tenure_days < 1;
+-- one row per customer 
+DROP TABLE IF EXISTS marts.segmentation_features;
+
+CREATE TABLE marts.segmentation_features AS
+WITH params AS (
+    SELECT '2018-09-01'::date AS snapshot_date
+),
+delivered AS (
+    SELECT *
+    FROM marts.orders_enriched
+    WHERE order_status = 'delivered'
+)
+SELECT d.customer_unique_id,
+       (SELECT snapshot_date FROM params)                                   AS snapshot_date,
+       (SELECT snapshot_date FROM params) - max(d.purchased_at)::date       AS recency_days,
+       count(DISTINCT d.purchased_at::date)                                 AS frequency,   -- distinct order days
+       count(*)                                                             AS n_orders,
+       sum(d.payment_total)::numeric(12,2)                                  AS monetary,
+       avg(d.review_score)::numeric(3,2)                                    AS avg_review_score,
+       avg(extract(epoch FROM d.delivered_at - d.purchased_at) / 86400)::numeric(6,2) AS avg_delivery_days,
+       avg(d.freight_total)::numeric(10,2)                                  AS avg_freight,
+       min(d.purchased_at)::date                                            AS first_order_date,
+       max(d.purchased_at)::date                                            AS last_order_date
+FROM delivered d
+GROUP BY d.customer_unique_id;
+
+ALTER TABLE marts.segmentation_features ADD PRIMARY KEY (customer_unique_id);
+
+--validating the one row per customer 
+-- 1. Customers, and share who ordered on more than one day
+SELECT count(*) AS customers,
+       round(100.0 * avg((frequency > 1)::int), 2) AS pct_repeat_customers
+FROM marts.segmentation_features;
+
+-- 2. Revenue must match the order-level table exactly
+SELECT (SELECT sum(monetary) FROM marts.segmentation_features) AS segmentation_revenue,
+       (SELECT sum(payment_total) FROM marts.orders_enriched WHERE order_status = 'delivered') AS delivered_revenue;
+
+-- 3. Sanity: recency must be positive, and missing values should be small
+SELECT count(*) FILTER (WHERE recency_days < 1)           AS bad_recency,
+       count(*) FILTER (WHERE avg_review_score IS NULL)    AS no_review,
+       count(*) FILTER (WHERE avg_delivery_days IS NULL)   AS no_delivery_time,
+       count(*) FILTER (WHERE monetary = 0)                AS zero_monetary
+FROM marts.segmentation_features;
