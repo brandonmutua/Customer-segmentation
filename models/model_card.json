@@ -1,0 +1,86 @@
+{
+  "created_at": "2026-11-30T16:32:37.103346",
+  "task": "will the customer order again on a later day within 180 days",
+  "primary_model": "logistic_regression",
+  "challenger_model": "lightgbm",
+  "trained_on_snapshots": [
+    "2017-06-01",
+    "2017-07-01",
+    "2017-08-01",
+    "2017-09-01",
+    "2017-10-01",
+    "2017-11-01",
+    "2017-12-01",
+    "2018-01-01",
+    "2018-02-01",
+    "2018-03-01"
+  ],
+  "train_rows": 310870,
+  "train_positives": 4247,
+  "settings": {
+    "logistic_regression": {
+      "C": 1.0,
+      "class_weight": null,
+      "state": "dropped"
+    },
+    "lightgbm": {
+      "num_leaves": 2,
+      "min_child_samples": 200,
+      "scale_pos_weight": 1.0,
+      "n_estimators": 352
+    },
+    "primary_model": "Logistic Regression"
+  },
+  "logistic_features": [
+    "order_days",
+    "n_orders",
+    "monetary",
+    "total_items",
+    "recency_days",
+    "mean_gap_days",
+    "avg_freight",
+    "freight_ratio",
+    "avg_delivery_days",
+    "late_delivery_rate",
+    "avg_installments",
+    "credit_card_share",
+    "avg_review_score",
+    "low_review_share",
+    "state"
+  ],
+  "lightgbm_features": [
+    "order_days",
+    "n_orders",
+    "monetary",
+    "avg_order_value",
+    "total_items",
+    "recency_days",
+    "tenure_days",
+    "mean_gap_days",
+    "avg_freight",
+    "freight_ratio",
+    "avg_delivery_days",
+    "late_delivery_rate",
+    "avg_installments",
+    "credit_card_share",
+    "avg_review_score",
+    "low_review_share",
+    "n_reviews"
+  ],
+  "log_transformed": [
+    "order_days",
+    "n_orders",
+    "monetary",
+    "mean_gap_days",
+    "avg_freight",
+    "avg_delivery_days"
+  ],
+  "versions": {
+    "python": "3.14.6",
+    "scikit-learn": "1.9.1",
+    "lightgbm": "4.7.0",
+    "pandas": "3.1.1",
+    "numpy": "2.5.5"
+  },
+  "note": "Scores rank customers. They are not calibrated probabilities and not causal effects."
+}
