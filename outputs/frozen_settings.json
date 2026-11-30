@@ -1,0 +1,14 @@
+{
+  "logistic_regression": {
+    "C": 1.0,
+    "class_weight": null,
+    "state": "dropped"
+  },
+  "lightgbm": {
+    "num_leaves": 2,
+    "min_child_samples": 200,
+    "scale_pos_weight": 1.0,
+    "n_estimators": 352
+  },
+  "primary_model": "Logistic Regression"
+}
