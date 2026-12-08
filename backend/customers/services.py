@@ -27,7 +27,7 @@ LIST_COLUMNS = [
 ORDERING_COLUMNS = {
     "customer_unique_id": "customer_unique_id",
     "monetary": "monetary",
-    "frequency": "frequency",
+    "order_count": "frequency",
     "recency_days": "recency_days",
 }
 
@@ -41,7 +41,7 @@ def list_customers(
     *,
     limit: int,
     offset: int,
-    min_frequency: int | None = None,
+    min_orders: int | None = None,
     max_recency_days: int | None = None,
     ordering: str = "customer_unique_id",
 ) -> tuple[int, list[dict]]:
@@ -50,9 +50,9 @@ def list_customers(
     order_column = ORDERING_COLUMNS[ordering.lstrip("-")]
 
     conditions, params = [], []
-    if min_frequency is not None:
+    if min_orders is not None:
         conditions.append("frequency >= %s")
-        params.append(min_frequency)
+        params.append(min_orders)
     if max_recency_days is not None:
         conditions.append("recency_days <= %s")
         params.append(max_recency_days)

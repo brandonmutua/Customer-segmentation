@@ -1,6 +1,3 @@
-from django.shortcuts import render
-
-# Create your views here.
 import logging
 
 from django.db import DatabaseError
@@ -9,33 +6,46 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import services
-from .serializers import CustomerListQuerySerializer, CustomerSerializer
+from .serializers import RFMCustomerSerializer, RFMListQuerySerializer
 
 logger = logging.getLogger(__name__)
 
+UNAVAILABLE = {"detail": "Segmentation data is temporarily unavailable."}
 
-class CustomerListView(APIView):
-    """GET /api/customers/ - paginated customer list with simple filters."""
+
+class RFMListView(APIView):
+    """GET /api/segmentation/rfm/ - paginated RFM scores and segments."""
 
     def get(self, request):
-        query = CustomerListQuerySerializer(data=request.query_params)
-        query.is_valid(raise_exception=True)  # invalid input -> automatic 400 response
+        query = RFMListQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
         params = query.validated_data
 
         try:
-            total, rows = services.list_customers(**params)
-        except DatabaseError:
-            logger.exception("Customer list query failed")
-            return Response(
-                {"detail": "The customer data is temporarily unavailable."},
-                status=status.HTTP_503_SERVICE_UNAVAILABLE,
-            )
+            total, rows = services.list_rfm_customers(**params)
+            metadata = services.rfm_metadata()
+        except (DatabaseError, services.RFMUnavailable):
+            logger.exception("RFM list failed")
+            return Response(UNAVAILABLE, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
         return Response(
             {
                 "count": total,
                 "limit": params["limit"],
                 "offset": params["offset"],
-                "results": CustomerSerializer(rows, many=True).data,
+                "metadata": metadata,
+                "results": RFMCustomerSerializer(rows, many=True).data,
             }
         )
+
+
+class RFMSummaryView(APIView):
+    """GET /api/segmentation/rfm/summary/ - customers and value by segment."""
+
+    def get(self, request):
+        try:
+            summary = services.rfm_summary()
+        except (DatabaseError, services.RFMUnavailable):
+            logger.exception("RFM summary failed")
+            return Response(UNAVAILABLE, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response(summary)
