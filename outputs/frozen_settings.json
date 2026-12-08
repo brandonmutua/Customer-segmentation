@@ -1,6 +1,6 @@
 {
   "logistic_regression": {
-    "C": 1.0,
+    "C": 100.0,
     "class_weight": null,
     "state": "dropped"
   },
@@ -9,6 +9,25 @@
     "min_child_samples": 200,
     "scale_pos_weight": 1.0,
     "n_estimators": 352
+  },
+  "decision_tree": {
+    "min_samples_split": 200,
+    "min_samples_leaf": 500,
+    "max_leaf_nodes": null,
+    "max_features": "sqrt",
+    "max_depth": 5,
+    "criterion": "gini",
+    "ccp_alpha": 1e-06
+  },
+  "random_forest": {
+    "min_samples_leaf": 100,
+    "max_samples": null,
+    "max_features": 0.35,
+    "max_depth": 5,
+    "criterion": "gini",
+    "n_estimators": 300,
+    "bootstrap": true,
+    "random_state": 42
   },
   "primary_model": "Logistic Regression"
 }
