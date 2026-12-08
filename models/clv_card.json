@@ -1,0 +1,43 @@
+{
+  "model": "BG/NBD expected purchases x spend rule; revenue CLV, not profit",
+  "data_end": "2011-12-09",
+  "customers_scored": 5838,
+  "bgnbd_params": {
+    "r": 0.6714692931458401,
+    "alpha": 64.01954389862428,
+    "a": 0.0739074427040935,
+    "b": 1.2142413245102746
+  },
+  "bgnbd_penalizer": 0.001,
+  "spend_rule": {
+    "a": 2.82818298380885,
+    "b": 0.49602143146383015,
+    "smear": 1.2353258079019613,
+    "r2": 0.31337372921798295,
+    "n_fit": 4171
+  },
+  "discount_annual_rate": 0.1,
+  "horizons_days": {
+    "validated": 180,
+    "extrapolated": 360
+  },
+  "tiers": {
+    "cuts": [
+      0,
+      0.5,
+      0.9,
+      1.0
+    ],
+    "labels": [
+      "Bottom 50%",
+      "Next 40%",
+      "Top 10%"
+    ]
+  },
+  "versions": {
+    "python": "3.14.6",
+    "lifetimes": "0.11.3",
+    "pandas": "3.1.1",
+    "numpy": "2.5.5"
+  }
+}
