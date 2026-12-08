@@ -1,6 +1,4 @@
-<<<<<<< HEAD
 .env
-=======
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
@@ -224,4 +222,4 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
->>>>>>> b3c30edd072a8bad6ff41a17e353a660449a8674
+.~lock.*#
