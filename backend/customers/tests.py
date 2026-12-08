@@ -75,6 +75,12 @@ class CustomerListTests(APISimpleTestCase):
 class CustomerDetailTests(APISimpleTestCase):
     url = f"/api/customers/{CUSTOMER_ID}/"
 
+    def setUp(self):
+        # Every detail request also looks up the K-Means segment; stub it so no test hits a database.
+        patcher = patch("segmentation.kmeans_service.get_customer_kmeans", return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_available_rfm(self):
         with patch("customers.services.get_customer_detail", return_value=detail_payload()), \
              patch("segmentation.services.get_customer_rfm", return_value=RFM_ROW):

@@ -1,4 +1,3 @@
-
 import logging
 
 from django.db import DatabaseError
@@ -7,6 +6,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from segmentation import kmeans_service
 from segmentation import services as segmentation_services
 
 from . import services
@@ -19,6 +19,23 @@ from .serializers import (
 logger = logging.getLogger(__name__)
 
 UNAVAILABLE = {"detail": "The customer data is temporarily unavailable."}
+
+
+def attach_segment(detail: dict, key: str, lookup, errors: tuple) -> None:
+    """Add one segmentation section and its status to the customer detail.
+
+    A segmentation failure must not break the whole customer page, but it must be
+    reported as 'unavailable' and never look like an ordinary missing segment.
+    """
+    try:
+        value = lookup(detail["customer_unique_id"])
+    except errors:
+        logger.exception("%s lookup failed for a customer detail request", key)
+        value, state = None, "unavailable"
+    else:
+        state = "available" if value else "not_in_snapshot"
+    detail[key] = value
+    detail[f"{key}_status"] = state
 
 
 class CustomerListView(APIView):
@@ -46,7 +63,7 @@ class CustomerListView(APIView):
 
 
 class CustomerDetailView(APIView):
-    """GET /api/customers/<id>/ - profile, RFM segment, K-Means inputs and recent orders."""
+    """GET /api/customers/<id>/ - profile, RFM, K-Means, K-Means inputs and recent orders."""
 
     def get(self, request, customer_id):
         try:
@@ -58,15 +75,12 @@ class CustomerDetailView(APIView):
         if detail is None:
             raise NotFound("Customer not found.")
 
-        # A segmentation problem should not break the whole customer page,
-        # but it must be reported explicitly and never look like "no segment".
-        try:
-            rfm = segmentation_services.get_customer_rfm(customer_id)
-            detail["rfm"] = rfm
-            detail["rfm_status"] = "available" if rfm else "not_in_snapshot"
-        except (DatabaseError, segmentation_services.RFMUnavailable):
-            logger.exception("RFM lookup failed for a customer detail request")
-            detail["rfm"] = None
-            detail["rfm_status"] = "unavailable"
-
+        attach_segment(
+            detail, "rfm", segmentation_services.get_customer_rfm,
+            (DatabaseError, segmentation_services.RFMUnavailable),
+        )
+        attach_segment(
+            detail, "kmeans", kmeans_service.get_customer_kmeans,
+            (DatabaseError, kmeans_service.KMeansUnavailable),
+        )
         return Response(CustomerDetailSerializer(detail).data)

@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from segmentation.serializers import RFMCustomerSerializer
+from segmentation.serializers import KMeansCustomerSerializer, RFMCustomerSerializer
 
 from .services import ORDERING_COLUMNS
 
@@ -68,4 +68,6 @@ class CustomerDetailSerializer(serializers.Serializer):
     segmentation_inputs = SegmentationInputsSerializer(allow_null=True)
     rfm = RFMCustomerSerializer(allow_null=True)
     rfm_status = serializers.CharField()
+    kmeans = KMeansCustomerSerializer(allow_null=True)
+    kmeans_status = serializers.CharField()
     recent_orders = OrderSerializer(many=True)
