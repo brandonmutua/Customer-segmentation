@@ -7,4 +7,5 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/customers/", include("customers.urls")),
     path("api/segmentation/", include("segmentation.urls")),
+    path("api/predictions/", include("predictions.urls")),
 ]
