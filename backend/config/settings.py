@@ -259,6 +259,7 @@ LOGGING = {
     },
     "handlers": {
         "console": {"class": "logging.StreamHandler", "formatter": "standard"},
+        "null": {"class": "logging.NullHandler"},
     },
     # Our own loggers (customers.views, segmentation.services, ...) propagate to the root logger.
     "root": {"handlers": ["console"], "level": LOG_LEVEL},
@@ -267,6 +268,10 @@ LOGGING = {
         # errors. This API sends no email, so everything flows to the root console handler.
         # django.request logs 4xx responses as warnings and 5xx responses as errors.
         "django": {"handlers": [], "level": LOG_LEVEL, "propagate": True},
+        # Requests with an unexpected Host header (scanners and bots reach every public
+        # address) are rejected with a 400. Django would log each one as an ERROR with a
+        # traceback, which buries real errors. The web server's access log still shows the 400.
+        "django.security.DisallowedHost": {"handlers": ["null"], "propagate": False},
         # The unit tests trigger 4xx and 5xx responses on purpose; keep their output readable.
         "django.request": {"level": "CRITICAL" if TESTING else LOG_LEVEL, "propagate": True},
     },

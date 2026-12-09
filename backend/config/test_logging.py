@@ -20,3 +20,15 @@ class LoggingConfigTests(SimpleTestCase):
                      "clv.services", "analytics.services", "config.api_errors"):
             with self.subTest(logger=name):
                 self.assertTrue(logging.getLogger(name).hasHandlers())
+
+
+class DisallowedHostLoggingTests(SimpleTestCase):
+    def test_bad_host_logger_goes_nowhere(self):
+        logger = logging.getLogger("django.security.DisallowedHost")
+        self.assertFalse(logger.propagate)
+        self.assertTrue(logger.handlers)
+        self.assertTrue(all(isinstance(h, logging.NullHandler) for h in logger.handlers))
+
+    def test_bad_host_header_is_still_rejected(self):
+        response = self.client.get("/healthz", HTTP_HOST="evil.example.com")
+        self.assertEqual(response.status_code, 400)

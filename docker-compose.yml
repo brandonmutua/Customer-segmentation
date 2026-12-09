@@ -1,0 +1,21 @@
+# One-command start of the API container:   docker compose up -d --build
+# Stop and remove it:                       docker compose down
+#
+# Local use: host networking lets the container reach a PostgreSQL that only listens on
+# localhost (Linux only). For a hosted database, remove network_mode and publish a port instead.
+# Settings come from .env.docker (git-ignored, read-only database role only).
+services:
+  api:
+    build: .
+    image: cvi-api:local
+    container_name: cvi-api
+    env_file: .env.docker
+    environment:
+      GUNICORN_BIND: ${GUNICORN_BIND:-127.0.0.1:8002}
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+    network_mode: host
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
