@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# End-to-end check of the running API against the real warehouse and model files.
+# Starts the dev server, waits until it answers, checks every endpoint, stops the server.
+# Run from the repo root with the virtual environment active:  bash scripts/smoke_test.sh
+# The expected numbers and customer ids come from the verified warehouse; update them
+# if the warehouse or the models are rebuilt.
+set -u
+cd "$(dirname "$0")/../backend" || exit 1
+PORT="${PORT:-8000}"
+BASE="http://127.0.0.1:$PORT"
+LOG=/tmp/runserver.log
+
+python manage.py runserver --noreload "$PORT" > "$LOG" 2>&1 &
+SERVER_PID=$!
+trap 'kill "$SERVER_PID" 2>/dev/null' EXIT
+
+echo "Waiting for the server (importing the ML libraries takes a few seconds)..."
+ready=0
+for _ in $(seq 1 60); do
+  if curl -s -o /dev/null "$BASE/api/clv/?limit=1"; then ready=1; break; fi
+  if ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi
+  sleep 1
+done
+if [ "$ready" != 1 ]; then
+  echo "FAIL: the server did not start. Log:"; tail -40 "$LOG"; exit 1
+fi
+
+fail=0
+check() {  # check LABEL URL EXPECTED_STATUS [PYTHON_CONDITION_USING_d]
+  local label="$1" url="$2" want="$3" cond="${4:-True}" out code body
+  out=$(curl -s --max-time 120 -w $'\n%{http_code}' "$BASE$url")
+  code="${out##*$'\n'}"
+  body="${out%$'\n'*}"
+  if [ "$code" != "$want" ]; then
+    echo "FAIL $label: HTTP $code (expected $want)"; fail=1; return
+  fi
+  if [ "$want" = 200 ] && ! printf '%s' "$body" | python -c "import sys, json; d = json.load(sys.stdin); sys.exit(0 if ($cond) else 1)" 2>/dev/null; then
+    echo "FAIL $label: the response content is not what was expected"; fail=1; return
+  fi
+  echo "ok   $label"
+}
+
+CHAMPION=011575986092c30523ecb71ff10cb473   # an RFM Champion
+SAME_DAY=da122df9eeddfedc1dc1f5349a1a690c   # 2 orders on 1 purchase day
+OUTSIDE=001ae44fa04911a9e9577356dce6c63c    # in customer_rfm, not in the segmentation snapshot
+
+echo "--- customers ---"
+check "customer list"              "/api/customers/?limit=2"                 200 "d['count']==94990 and len(d['results'])==2"
+check "customers with 2+ orders"   "/api/customers/?min_orders=2&limit=1"    200 "d['count']==2888"
+check "same-day customer"          "/api/customers/$SAME_DAY/"               200 "d['profile']['order_count']==2 and d['segmentation_inputs']['purchase_days']==1 and d['rfm']['segment']=='Lapsed high-value' and d['kmeans_status']=='available'"
+check "champion"                   "/api/customers/$CHAMPION/"               200 "d['rfm']['segment']=='Champions' and d['rfm_status']=='available'"
+check "customer outside snapshot"  "/api/customers/$OUTSIDE/"                200 "d['rfm_status']=='not_in_snapshot' and d['kmeans_status']=='not_in_snapshot' and d['segmentation_inputs'] is None"
+check "unknown customer"           "/api/customers/00000000000000000000000000000000/" 404
+check "malformed customer id"      "/api/customers/abc/"                     404
+check "old ordering name rejected" "/api/customers/?ordering=frequency"      400
+
+echo "--- segmentation ---"
+check "RFM summary"                "/api/segmentation/rfm/summary/"          200 "d['customers_scored']==93358 and d['segments'][0]['segment']=='Champions' and d['segments'][0]['customers']==890"
+check "RFM champions filter"       "/api/segmentation/rfm/?segment=Champions&limit=1" 200 "d['count']==890"
+check "K-Means summary"            "/api/segmentation/kmeans/summary/"       200 "sorted(c['customers'] for c in d['clusters'])==[13431,21157,28602,30168]"
+check "K-Means segment filter"     "/api/segmentation/kmeans/?segment=Poor%20delivery%20experience&limit=1" 200 "d['count']==13431"
+check "K-Means bad segment"        "/api/segmentation/kmeans/?segment=Nonsense" 400
+check "RFM limit 0"                "/api/segmentation/rfm/?limit=0"          400
+
+echo "--- predictions ---"
+check "logistic (reference)"       "/api/predictions/repeat-purchase/?limit=2" 200 "d['metadata']['snapshot_date']=='2018-03-01' and d['metadata']['customers_scored']==56630 and d['metadata']['snapshot_in_training_data'] is True and 0 < d['results'][0]['percentile'] <= 100"
+check "lightgbm (challenger)"      "/api/predictions/challenger/?snapshot=2018-02-01&limit=1" 200 "d['count']==50273 and d['metadata']['model']['role']=='challenger'"
+check "compare"                    "/api/predictions/compare/?limit=1"       200 "abs(d['metadata']['rank_correlation_spearman']-0.876)<0.01"
+check "recorded model metrics"     "/api/predictions/models/"                200 "len(d['metrics'])==4"
+check "unknown snapshot"           "/api/predictions/repeat-purchase/?snapshot=2018-09-01" 400
+check "bad ordering"               "/api/predictions/compare/?ordering=score" 400
+
+echo "--- CLV ---"
+check "CLV summary"                "/api/clv/summary/"                       200 "d['overall']['customers']==5838 and d['tiers'][0]['customers']==584"
+check "CLV single customer"        "/api/clv/?customer_id=12347"             200 "d['count']==1 and d['results'][0]['tier']=='Top 10%'"
+check "CLV top tier filter"        "/api/clv/?tier=Top%2010%25&limit=1"      200 "d['count']==584"
+check "CLV bad tier"               "/api/clv/?tier=Nonsense"                 400
+
+echo "--- CORS ---"
+if curl -si -H "Origin: https://demo.lovable.app" "$BASE/api/customers/?limit=1" | grep -qi '^access-control-allow-origin: https://demo.lovable.app'; then
+  echo "ok   CORS allows the Lovable origin"
+else
+  echo "FAIL CORS: the Lovable origin was not allowed"; fail=1
+fi
+
+echo
+if [ "$fail" = 0 ]; then
+  echo "ALL CHECKS PASSED"
+else
+  echo "SOME CHECKS FAILED. Last lines of the server log:"; tail -30 "$LOG"
+fi
+exit "$fail"
