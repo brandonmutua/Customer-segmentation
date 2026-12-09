@@ -78,6 +78,11 @@ check "CLV single customer"        "/api/clv/?customer_id=12347"             200
 check "CLV top tier filter"        "/api/clv/?tier=Top%2010%25&limit=1"      200 "d['count']==584"
 check "CLV bad tier"               "/api/clv/?tier=Nonsense"                 400
 
+echo "--- analytics ---"
+check "analytics overview" "/api/analytics/overview/" 200 "all(d[k]['status']=='available' for k in ('olist','repeat_behaviour','segmentation','predictions','clv')) and d['olist']['data']['customers']==96096 and d['olist']['data']['delivered_orders']==96478 and abs(d['olist']['data']['delivered_revenue']-15422461.77)<0.01 and d['repeat_behaviour']['data']['with_2plus_purchase_days']==2149 and d['clv']['data']['separate_dataset'] is True"
+check "revenue reconciles with RFM and K-Means value" "/api/analytics/overview/" 200 "abs(sum(s['total_value'] or 0 for s in d['segmentation']['data']['rfm']['segments'])-d['olist']['data']['delivered_revenue'])<0.5 and abs(sum(c['total_value'] for c in d['segmentation']['data']['kmeans']['clusters'])-d['olist']['data']['delivered_revenue'])<0.5"
+check "customer insights" "/api/analytics/customer-insights/" 200 "[i['id'] for i in d['insights']]==['rfm_value_concentration','kmeans_value_concentration','delivery_and_reviews','repeat_buying','monthly_trend'] and all(i['status']=='available' for i in d['insights']) and abs([i for i in d['insights'] if i['id']=='delivery_and_reviews'][0]['data']['late']['avg_review_score']-2.57)<0.01"
+
 echo "--- CORS ---"
 if curl -si -H "Origin: https://demo.lovable.app" "$BASE/api/customers/?limit=1" | grep -qi '^access-control-allow-origin: https://demo.lovable.app'; then
   echo "ok   CORS allows the Lovable origin"

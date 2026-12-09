@@ -9,4 +9,5 @@ urlpatterns = [
     path("api/segmentation/", include("segmentation.urls")),
     path("api/predictions/", include("predictions.urls")),
     path("api/clv/", include("clv.urls")),
+    path("api/analytics/", include("analytics.urls")),
 ]
