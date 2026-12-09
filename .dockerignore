@@ -1,0 +1,22 @@
+# Deny everything, then allow only what the image needs. The explicit COPY lines in the
+# Dockerfile are a second safeguard: .env files, data/, notebooks and .git never enter the image.
+*
+!requirements.txt
+!backend
+!src
+src/*
+!src/__init__.py
+!src/customer_value_*.py
+!models
+models/*
+!models/clv_card.json
+!models/model_card.json
+!models/production_*.joblib
+!outputs
+outputs/*
+!outputs/clv_scores.csv
+!outputs/clv_summary.md
+!outputs/final_test_results.csv
+**/__pycache__
+**/*.pyc
+backend/db.sqlite3
