@@ -271,3 +271,30 @@ def model_performance() -> dict:
         },
         "metrics": metrics,
     }
+
+
+PREDICTION_NOTE = (
+    "Scores are as of snapshot_date, not a current forecast: the 180-day window after that "
+    "date has already passed within this dataset. They rank customers; they are not calibrated "
+    "probabilities or guarantees. The production models were fitted on this snapshot, so the "
+    "scores are in-sample."
+)
+
+
+def get_customer_predictions(customer_id: str) -> dict | None:
+    """Both models' scores for one customer from the latest snapshot, or None if absent."""
+    snapshot = resolve_snapshot(None)
+    frame = get_scored_snapshot(snapshot)
+    match = frame[frame["customer_unique_id"] == customer_id]
+    if match.empty:
+        return None
+    row = match.iloc[0]
+    return {
+        "snapshot_date": snapshot,
+        "logistic_score": float(row["logistic_score"]),
+        "logistic_percentile": float(row["logistic_percentile"]),
+        "lightgbm_score": float(row["lightgbm_score"]),
+        "lightgbm_percentile": float(row["lightgbm_percentile"]),
+        "snapshot_in_training_data": snapshot in load_models()["card"]["trained_on_snapshots"],
+        "note": PREDICTION_NOTE,
+    }

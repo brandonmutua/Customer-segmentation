@@ -80,6 +80,9 @@ class CustomerDetailTests(APISimpleTestCase):
         patcher = patch("segmentation.kmeans_service.get_customer_kmeans", return_value=None)
         patcher.start()
         self.addCleanup(patcher.stop)
+        predictions = patch("predictions.services.get_customer_predictions", return_value=None)
+        predictions.start()
+        self.addCleanup(predictions.stop)
 
     def test_available_rfm(self):
         with patch("customers.services.get_customer_detail", return_value=detail_payload()), \

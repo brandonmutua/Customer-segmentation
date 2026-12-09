@@ -54,6 +54,8 @@ check "unknown customer"           "/api/customers/00000000000000000000000000000
 check "malformed customer id"      "/api/customers/abc/"                     404
 check "old ordering name rejected" "/api/customers/?ordering=frequency"      400
 
+check "same-day customer predictions" "/api/customers/$SAME_DAY/" 200 "d['predictions_status']=='available' and d['predictions']['snapshot_date']=='2018-03-01' and d['predictions']['snapshot_in_training_data'] is True"
+
 echo "--- segmentation ---"
 check "RFM summary"                "/api/segmentation/rfm/summary/"          200 "d['customers_scored']==93358 and d['segments'][0]['segment']=='Champions' and d['segments'][0]['customers']==890"
 check "RFM champions filter"       "/api/segmentation/rfm/?segment=Champions&limit=1" 200 "d['count']==890"

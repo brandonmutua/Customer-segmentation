@@ -62,6 +62,18 @@ class OrderSerializer(serializers.Serializer):
     delivered_late = serializers.BooleanField(allow_null=True)
 
 
+class PredictionSummarySerializer(serializers.Serializer):
+    """Repeat-purchase scores for one customer from the latest snapshot."""
+
+    snapshot_date = serializers.CharField()
+    logistic_score = serializers.FloatField()
+    logistic_percentile = serializers.FloatField()
+    lightgbm_score = serializers.FloatField()
+    lightgbm_percentile = serializers.FloatField()
+    snapshot_in_training_data = serializers.BooleanField()
+    note = serializers.CharField()
+
+
 class CustomerDetailSerializer(serializers.Serializer):
     customer_unique_id = serializers.CharField()
     profile = CustomerSerializer()
@@ -70,4 +82,6 @@ class CustomerDetailSerializer(serializers.Serializer):
     rfm_status = serializers.CharField()
     kmeans = KMeansCustomerSerializer(allow_null=True)
     kmeans_status = serializers.CharField()
+    predictions = PredictionSummarySerializer(allow_null=True)
+    predictions_status = serializers.CharField()
     recent_orders = OrderSerializer(many=True)

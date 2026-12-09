@@ -17,7 +17,8 @@ class CustomerDetailKMeansTests(APISimpleTestCase):
     def fetch(self, **kmeans_patch):
         with patch("customers.services.get_customer_detail", return_value=detail_payload()), \
              patch("segmentation.services.get_customer_rfm", return_value=None), \
-             patch("segmentation.kmeans_service.get_customer_kmeans", **kmeans_patch):
+             patch("segmentation.kmeans_service.get_customer_kmeans", **kmeans_patch), \
+             patch("predictions.services.get_customer_predictions", return_value=None):
             return self.client.get(URL)
 
     def test_available(self):

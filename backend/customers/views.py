@@ -6,6 +6,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from predictions import services as prediction_services
 from segmentation import kmeans_service
 from segmentation import services as segmentation_services
 
@@ -82,5 +83,9 @@ class CustomerDetailView(APIView):
         attach_segment(
             detail, "kmeans", kmeans_service.get_customer_kmeans,
             (DatabaseError, kmeans_service.KMeansUnavailable),
+        )
+        attach_segment(
+            detail, "predictions", prediction_services.get_customer_predictions,
+            (DatabaseError, prediction_services.PredictionsUnavailable),
         )
         return Response(CustomerDetailSerializer(detail).data)
