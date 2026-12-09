@@ -51,6 +51,10 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 # Defaults to False so a forgotten variable never turns debug mode on.
 DEBUG = env_bool("DJANGO_DEBUG", False)
 
+# True while running `manage.py test`. The unit tests make many requests from one address,
+# so the rate limit below is effectively off for them (it has its own dedicated test).
+TESTING = sys.argv[1:2] == ["test"]
+
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
 
@@ -151,8 +155,19 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "config.api_errors.api_exception_handler",
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"]
     + (["rest_framework.renderers.BrowsableAPIRenderer"] if DEBUG else []),
-    # Read-only analytics API for now; authentication is decided later.
+    # Public, read-only API with no login: no authentication classes (session and Basic
+    # authentication are not needed) and a per-IP rate limit for anonymous clients.
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
+    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle"],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "100000/min" if TESTING else os.getenv("API_THROTTLE_RATE", "120/min"),
+    },
+    # Number of reverse proxies in front of the app. 0 means "trust only the connecting
+    # address", so a client cannot dodge the limit with a fake X-Forwarded-For header.
+    # Behind a hosting proxy, set API_NUM_PROXIES (usually 1); with 0 every visitor looks
+    # like the proxy and they all share one limit.
+    "NUM_PROXIES": int(os.getenv("API_NUM_PROXIES", "0")),
 }
 
 
@@ -161,12 +176,19 @@ REST_FRAMEWORK = {
 # --------------------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = env_list(
     "CORS_ALLOWED_ORIGINS",
-    "http://localhost:5173,http://localhost:8080,http://localhost:3000",
+    "http://localhost:5173,http://localhost:8080,http://localhost:3000" if DEBUG else "",
 )
-CORS_ALLOWED_ORIGIN_REGEXES = [
-    r"^https://[\w-]+\.lovable\.app$",
-    r"^https://[\w-]+\.lovableproject\.com$",
-]
+# Wildcard Lovable domains are convenient while developing, but in production they would let
+# ANY Lovable app call this API from a browser. Outside debug mode only the exact origins in
+# CORS_ALLOWED_ORIGINS are allowed (for example your published Lovable URL).
+CORS_ALLOWED_ORIGIN_REGEXES = (
+    [
+        r"^https://[\w-]+\.lovable\.app$",
+        r"^https://[\w-]+\.lovableproject\.com$",
+    ]
+    if DEBUG
+    else []
+)
 
 
 # --------------------------------------------------------------------------
@@ -196,10 +218,27 @@ STATIC_URL = "static/"
 
 
 # --------------------------------------------------------------------------
-# Email (kept from the generated project)
+# Email
 # --------------------------------------------------------------------------
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
-    },
-}
+# This API sends no email (no users, no admin, no password resets), so no MAILERS
+# configuration is defined. Add one only if a feature ever needs to send mail.
+
+
+# --------------------------------------------------------------------------
+# Production security (the defaults are safe for local development)
+# --------------------------------------------------------------------------
+# The API has no login and sets no cookies of its own, but these keep any cookie Django does
+# set HTTPS-only once debug is off.
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+
+# HTTP Strict Transport Security tells browsers to use HTTPS only. Browsers remember it, so
+# leave it at 0 until HTTPS works, then raise it gradually (3600, then 86400, ...).
+SECURE_HSTS_SECONDS = int(os.getenv("DJANGO_HSTS_SECONDS", "0"))
+
+# Set DJANGO_BEHIND_TLS_PROXY=True ONLY when a reverse proxy ends HTTPS and sets (overwrites)
+# the X-Forwarded-Proto header, as most hosting platforms do. Django then knows a request was
+# secure and redirects plain HTTP to HTTPS. Without such a proxy the header can be forged.
+if env_bool("DJANGO_BEHIND_TLS_PROXY", False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True

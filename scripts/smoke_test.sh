@@ -10,7 +10,7 @@ PORT="${PORT:-8000}"
 BASE="http://127.0.0.1:$PORT"
 LOG=/tmp/runserver.log
 
-python manage.py runserver --noreload "$PORT" > "$LOG" 2>&1 &
+API_THROTTLE_RATE=100000/min python manage.py runserver --noreload "$PORT" > "$LOG" 2>&1 &
 SERVER_PID=$!
 trap 'kill "$SERVER_PID" 2>/dev/null' EXIT
 

@@ -1,10 +1,12 @@
-"""Root URL configuration."""
+"""Root URL configuration.
 
-from django.contrib import admin
+There is deliberately no admin site: the API is read-only and has no users, so exposing
+/admin/ publicly would only add attack surface.
+"""
+
 from django.urls import include, path
 
 urlpatterns = [
-    path("admin/", admin.site.urls),
     path("api/customers/", include("customers.urls")),
     path("api/segmentation/", include("segmentation.urls")),
     path("api/predictions/", include("predictions.urls")),
