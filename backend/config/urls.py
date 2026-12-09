@@ -11,3 +11,6 @@ urlpatterns = [
     path("api/clv/", include("clv.urls")),
     path("api/analytics/", include("analytics.urls")),
 ]
+
+handler404 = "config.api_errors.json_not_found"
+handler500 = "config.api_errors.json_server_error"

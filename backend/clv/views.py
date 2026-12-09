@@ -9,7 +9,7 @@ from .serializers import CLVCustomerSerializer, CLVListQuerySerializer
 
 logger = logging.getLogger(__name__)
 
-UNAVAILABLE = {"detail": "CLV data is temporarily unavailable."}
+UNAVAILABLE = {"detail": "CLV data is temporarily unavailable.", "code": "service_unavailable"}
 
 
 class CLVListView(APIView):

@@ -16,7 +16,7 @@ from .serializers import (
 
 logger = logging.getLogger(__name__)
 
-UNAVAILABLE = {"detail": "Prediction data is temporarily unavailable."}
+UNAVAILABLE = {"detail": "Prediction data is temporarily unavailable.", "code": "service_unavailable"}
 MODEL_INFO = {
     "logistic": {"name": "Logistic Regression", "role": "reference"},
     "lightgbm": {"name": "LightGBM", "role": "challenger"},
@@ -60,7 +60,7 @@ class PredictionListView(APIView):
             )
         except services.SnapshotNotFound as exc:
             return Response(
-                {"detail": str(exc), "available_snapshots": exc.available},
+                {"detail": str(exc), "code": "unknown_snapshot", "available_snapshots": exc.available},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         except (DatabaseError, services.PredictionsUnavailable):

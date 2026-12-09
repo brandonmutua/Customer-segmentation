@@ -15,7 +15,7 @@ from .serializers import (
 
 logger = logging.getLogger(__name__)
 
-UNAVAILABLE = {"detail": "Segmentation data is temporarily unavailable."}
+UNAVAILABLE = {"detail": "Segmentation data is temporarily unavailable.", "code": "service_unavailable"}
 
 
 class RFMListView(APIView):

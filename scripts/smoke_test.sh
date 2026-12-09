@@ -83,6 +83,14 @@ check "analytics overview" "/api/analytics/overview/" 200 "all(d[k]['status']=='
 check "revenue reconciles with RFM and K-Means value" "/api/analytics/overview/" 200 "abs(sum(s['total_value'] or 0 for s in d['segmentation']['data']['rfm']['segments'])-d['olist']['data']['delivered_revenue'])<0.5 and abs(sum(c['total_value'] for c in d['segmentation']['data']['kmeans']['clusters'])-d['olist']['data']['delivered_revenue'])<0.5"
 check "customer insights" "/api/analytics/customer-insights/" 200 "[i['id'] for i in d['insights']]==['rfm_value_concentration','kmeans_value_concentration','delivery_and_reviews','repeat_buying','monthly_trend'] and all(i['status']=='available' for i in d['insights']) and abs([i for i in d['insights'] if i['id']=='delivery_and_reviews'][0]['data']['late']['avg_review_score']-2.57)<0.01"
 
+echo "--- error format ---"
+check "unknown API path" "/api/nothing-here/" 404
+if [ "$(curl -s "$BASE/api/clv/?limit=0" | python -c "import sys, json; print(json.load(sys.stdin).get('code'))" 2>/dev/null)" = "validation_error" ]; then
+  echo "ok   validation errors use the common error format"
+else
+  echo "FAIL validation errors do not use the common error format"; fail=1
+fi
+
 echo "--- CORS ---"
 if curl -si -H "Origin: https://demo.lovable.app" "$BASE/api/customers/?limit=1" | grep -qi '^access-control-allow-origin: https://demo.lovable.app'; then
   echo "ok   CORS allows the Lovable origin"

@@ -19,7 +19,7 @@ from .serializers import (
 
 logger = logging.getLogger(__name__)
 
-UNAVAILABLE = {"detail": "The customer data is temporarily unavailable."}
+UNAVAILABLE = {"detail": "The customer data is temporarily unavailable.", "code": "service_unavailable"}
 
 
 def attach_segment(detail: dict, key: str, lookup, errors: tuple) -> None:
