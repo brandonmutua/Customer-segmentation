@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-12-07T18:19:01.520268",
+  "created_at": "2026-12-09T13:41:28.671244",
   "task": "will the customer order again on a later day within 180 days",
   "primary_model": "logistic_regression",
   "challenger_model": "lightgbm",
