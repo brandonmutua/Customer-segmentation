@@ -42,7 +42,7 @@ SORT_COLUMNS = {"customer_id", "clv_12m", "clv_6m", "historical_revenue", "p_ali
 # Recorded holdout evaluation, copied from outputs/clv_summary.md ("BG/NBD x spend rule
 # (selected)" row). A test checks that every figure below appears in that file.
 HOLDOUT_EVALUATION = {
-    "source": "outputs/clv_summary.md",
+    "source": "Project CLV evaluation summary (180-day holdout)",
     "method": "BG/NBD x spend rule (selected)",
     "horizon_days": 180,
     "customers": 4942,
