@@ -242,3 +242,32 @@ SECURE_HSTS_SECONDS = int(os.getenv("DJANGO_HSTS_SECONDS", "0"))
 if env_bool("DJANGO_BEHIND_TLS_PROXY", False):
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = True
+
+
+# --------------------------------------------------------------------------
+# Logging
+# --------------------------------------------------------------------------
+# Everything goes to the console (stdout/stderr), which is where hosting platforms and Docker
+# collect logs. Set DJANGO_LOG_LEVEL=DEBUG for more detail or WARNING for less.
+LOG_LEVEL = os.getenv("DJANGO_LOG_LEVEL", "INFO").upper()
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "standard": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "standard"},
+    },
+    # Our own loggers (customers.views, segmentation.services, ...) propagate to the root logger.
+    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+    "loggers": {
+        # Replaces Django's default handlers, which include one that emails site admins about
+        # errors. This API sends no email, so everything flows to the root console handler.
+        # django.request logs 4xx responses as warnings and 5xx responses as errors.
+        "django": {"handlers": [], "level": LOG_LEVEL, "propagate": True},
+        # The unit tests trigger 4xx and 5xx responses on purpose; keep their output readable.
+        "django.request": {"level": "CRITICAL" if TESTING else LOG_LEVEL, "propagate": True},
+    },
+}
