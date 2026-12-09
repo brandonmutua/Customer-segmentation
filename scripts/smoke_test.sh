@@ -7,18 +7,22 @@
 set -u
 cd "$(dirname "$0")/../backend" || exit 1
 PORT="${PORT:-8000}"
-BASE="http://127.0.0.1:$PORT"
+BASE="${BASE_URL:-http://127.0.0.1:$PORT}"   # set BASE_URL to test a server that is already running
 LOG=/tmp/runserver.log
+[ -n "${BASE_URL:-}" ] && LOG=/dev/null
 
-API_THROTTLE_RATE=100000/min python manage.py runserver --noreload "$PORT" > "$LOG" 2>&1 &
-SERVER_PID=$!
-trap 'kill "$SERVER_PID" 2>/dev/null' EXIT
+SERVER_PID=""
+if [ -z "${BASE_URL:-}" ]; then
+  API_THROTTLE_RATE=100000/min python manage.py runserver --noreload "$PORT" > "$LOG" 2>&1 &
+  SERVER_PID=$!
+  trap 'kill "$SERVER_PID" 2>/dev/null' EXIT
+fi
 
 echo "Waiting for the server (importing the ML libraries takes a few seconds)..."
 ready=0
 for _ in $(seq 1 60); do
   if curl -s -o /dev/null "$BASE/api/clv/?limit=1"; then ready=1; break; fi
-  if ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi
+  if [ -n "$SERVER_PID" ] && ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi
   sleep 1
 done
 if [ "$ready" != 1 ]; then
