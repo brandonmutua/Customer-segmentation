@@ -2,15 +2,22 @@ import { Route, Routes } from 'react-router-dom'
 import AppLayout from './layouts/AppLayout'
 import { NAV_ITEMS } from './navigation'
 import ComingSoon from './pages/ComingSoon'
+import CustomerDetailPage from './pages/CustomerDetailPage'
+import CustomerListPage from './pages/CustomerListPage'
 import NotFoundPage from './pages/NotFoundPage'
 import OverviewPage from './pages/OverviewPage'
+
+// Pages that have real data. Everything else in the navigation shows a placeholder until its stage.
+const IMPLEMENTED = new Set(['/', '/customers'])
 
 export default function App() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<OverviewPage />} />
-        {NAV_ITEMS.filter((item) => item.path !== '/').map((item) => (
+        <Route path="customers" element={<CustomerListPage />} />
+        <Route path="customers/:customerId" element={<CustomerDetailPage />} />
+        {NAV_ITEMS.filter((item) => !IMPLEMENTED.has(item.path)).map((item) => (
           <Route
             key={item.path}
             path={item.path}
