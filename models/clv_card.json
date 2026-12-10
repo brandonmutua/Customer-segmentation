@@ -1,7 +1,6 @@
 {
-  "model": "BG/NBD expected purchases x spend rule; revenue CLV, not profit",
+  "model": "BG/NBD (purchase count) x spend rule; revenue CLV, not profit",
   "data_end": "2011-12-09",
-  "customers_scored": 5838,
   "bgnbd_params": {
     "r": 0.6714692931458401,
     "alpha": 64.01954389862428,
@@ -10,30 +9,18 @@
   },
   "bgnbd_penalizer": 0.001,
   "spend_rule": {
+    "repeaters": "own average order value of repeat purchases",
+    "non_repeaters": "smear * exp(a + b*log(first_purchase_value))",
     "a": 2.82818298380885,
     "b": 0.49602143146383015,
-    "smear": 1.2353258079019613,
-    "r2": 0.31337372921798295,
-    "n_fit": 4171
+    "smear": 1.2353258079019613
   },
   "discount_annual_rate": 0.1,
-  "horizons_days": {
-    "validated": 180,
-    "extrapolated": 360
+  "horizons": {
+    "validated_days": 180,
+    "extrapolated_days": 360
   },
-  "tiers": {
-    "cuts": [
-      0,
-      0.5,
-      0.9,
-      1.0
-    ],
-    "labels": [
-      "Bottom 50%",
-      "Next 40%",
-      "Top 10%"
-    ]
-  },
+  "customers_scored": 5838,
   "versions": {
     "python": "3.14.6",
     "lifetimes": "0.11.3",
