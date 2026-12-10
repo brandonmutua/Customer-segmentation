@@ -128,7 +128,7 @@ Profile, RFM segment, K-Means segment, repeat-purchase scores and the 10 most re
     "monetary": 7571.63,
     "avg_order_value": 3785.82,
     "avg_review_score": 5.0,
-    "late_delivery_rate": 0.0,
+    "late_delivery_rate": 0.0,S
     "recency_days": 565
   },
   "segmentation_inputs": {
