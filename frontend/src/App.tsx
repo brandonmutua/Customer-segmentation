@@ -6,10 +6,11 @@ import CustomerDetailPage from './pages/CustomerDetailPage'
 import CustomerListPage from './pages/CustomerListPage'
 import NotFoundPage from './pages/NotFoundPage'
 import OverviewPage from './pages/OverviewPage'
+import PredictionsPage from './pages/PredictionsPage'
 import SegmentationPage from './pages/SegmentationPage'
 
 // Pages that have real data. Everything else in the navigation shows a placeholder until its stage.
-const IMPLEMENTED = new Set(['/', '/customers', '/segmentation'])
+const IMPLEMENTED = new Set(['/', '/customers', '/segmentation', '/predictions'])
 
 export default function App() {
   return (
@@ -19,6 +20,7 @@ export default function App() {
         <Route path="customers" element={<CustomerListPage />} />
         <Route path="customers/:customerId" element={<CustomerDetailPage />} />
         <Route path="segmentation" element={<SegmentationPage />} />
+        <Route path="predictions" element={<PredictionsPage />} />
         {NAV_ITEMS.filter((item) => !IMPLEMENTED.has(item.path)).map((item) => (
           <Route
             key={item.path}
