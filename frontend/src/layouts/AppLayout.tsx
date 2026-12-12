@@ -1,18 +1,48 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { NAV_ITEMS } from '../navigation'
+import type { NavItem } from '../navigation'
+import { NAV_ITEMS, UNAVAILABLE_ITEMS } from '../navigation'
+
+interface NavLinksProps {
+  items: NavItem[]
+  muted?: boolean
+  onNavigate: () => void
+}
+
+function NavLinks({ items, muted = false, onNavigate }: NavLinksProps) {
+  return (
+    <div className="space-y-1">
+      {items.map((item) => (
+        <NavLink
+          key={item.path}
+          to={item.path}
+          end={item.path === '/'}
+          onClick={onNavigate}
+          className={({ isActive }) =>
+            `block rounded-md px-3 py-2 text-sm ${
+              isActive
+                ? 'bg-brand text-white'
+                : muted
+                  ? 'text-slate-500 hover:bg-white/10 hover:text-white'
+                  : 'hover:bg-white/10 hover:text-white'
+            }`
+          }
+        >
+          {item.label}
+        </NavLink>
+      ))}
+    </div>
+  )
+}
 
 export default function AppLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const closeMenu = () => setMenuOpen(false)
 
   return (
     <div className="min-h-screen bg-page font-sans text-slate-900">
       {menuOpen ? (
-        <div
-          className="fixed inset-0 z-30 bg-black/40 md:hidden"
-          onClick={() => setMenuOpen(false)}
-          aria-hidden="true"
-        />
+        <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={closeMenu} aria-hidden="true" />
       ) : null}
 
       <aside
@@ -21,22 +51,12 @@ export default function AppLayout() {
         }`}
       >
         <div className="px-5 py-5 text-base font-semibold text-white">Customer Value Intelligence</div>
-        <nav aria-label="Main" className="flex-1 space-y-1 px-3">
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              end={item.path === '/'}
-              onClick={() => setMenuOpen(false)}
-              className={({ isActive }) =>
-                `block rounded-md px-3 py-2 text-sm ${
-                  isActive ? 'bg-brand text-white' : 'hover:bg-white/10 hover:text-white'
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
+        <nav aria-label="Main" className="flex-1 space-y-6 overflow-y-auto px-3">
+          <NavLinks items={NAV_ITEMS} onNavigate={closeMenu} />
+          <div>
+            <p className="px-3 pb-1 text-xs font-medium tracking-wide text-slate-500 uppercase">Not available yet</p>
+            <NavLinks items={UNAVAILABLE_ITEMS} muted onNavigate={closeMenu} />
+          </div>
         </nav>
         <p className="px-5 py-4 text-xs text-slate-400">
           Olist marketplace data (BRL). Lifetime value uses a separate dataset.
