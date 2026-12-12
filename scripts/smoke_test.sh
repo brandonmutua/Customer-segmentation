@@ -95,6 +95,8 @@ else
   echo "FAIL validation errors do not use the common error format"; fail=1
 fi
 
+check "data sources" "/api/analytics/data-sources/" 200 "all(d[k]['status']=='available' for k in ('olist','clv','models','quality')) and [t['rows'] for t in d['olist']['data']['tables']]==[99441,94990,93358,310870] and d['olist']['data']['tables'][3]['snapshots']==10 and d['olist']['data']['customers']==96096 and len(d['quality']['data']['checks'])==6 and all(c['status']!='fail' for c in d['quality']['data']['checks']) and d['freshness']['loaded_at'] is None and 'marts' not in str(d) and 'staging' not in str(d)"
+
 echo "--- CORS ---"
 if curl -si -H "Origin: https://demo.lovable.app" "$BASE/api/customers/?limit=1" | grep -qi '^access-control-allow-origin: https://demo.lovable.app'; then
   echo "ok   CORS allows the Lovable origin"

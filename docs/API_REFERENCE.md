@@ -1,6 +1,6 @@
 # Customer Value Intelligence API reference
 
-Generated on 2026-12-09 by `scripts/generate_api_reference.py` from the running code and the real data. Regenerate it after changing an endpoint.
+Generated on 2026-12-12 by `scripts/generate_api_reference.py` from the running code and the real data. Regenerate it after changing an endpoint.
 
 ## Endpoints
 
@@ -20,6 +20,7 @@ Generated on 2026-12-09 by `scripts/generate_api_reference.py` from the running 
 | GET | `/api/clv/summary/` | CLV summary |
 | GET | `/api/analytics/overview/` | Dashboard overview |
 | GET | `/api/analytics/customer-insights/` | Customer insights |
+| GET | `/api/analytics/data-sources/` | Data sources |
 
 ## Conventions
 
@@ -128,7 +129,7 @@ Profile, RFM segment, K-Means segment, repeat-purchase scores and the 10 most re
     "monetary": 7571.63,
     "avg_order_value": 3785.82,
     "avg_review_score": 5.0,
-    "late_delivery_rate": 0.0,S
+    "late_delivery_rate": 0.0,
     "recency_days": 565
   },
   "segmentation_inputs": {
@@ -1417,6 +1418,165 @@ Descriptive findings, each with a generated `statement`, the supporting `data`, 
   "notes": [
     "Findings describe associations in historical data. They do not show cause and effect.",
     "Revenue and spend mean the payment total of delivered orders, in BRL."
+  ]
+}
+```
+
+### GET /api/analytics/data-sources/
+
+The data and models the API is built on: dataset names and periods, plain-language descriptions of the tables with their row counts, model training facts and live consistency checks (`pass`, `info` or `fail`). Each panel has its own `status`. `freshness.loaded_at` is always `null`: the API does not record when the data was refreshed, and snapshot dates describe the data, not when it was loaded.
+
+**Query parameters:** none.
+
+**Example:** Data sources, `GET /api/analytics/data-sources/`
+
+```json
+{
+  "olist": {
+    "status": "available",
+    "data": {
+      "dataset": "Olist Brazilian e-commerce marketplace",
+      "currency": "BRL (Brazilian real, as labelled in the project notebook)",
+      "period": {
+        "first_order": "2016-09-04",
+        "last_order": "2018-10-17"
+      },
+      "customers": 96096,
+      "orders": 99441,
+      "delivered_orders": 96478,
+      "tables": [
+        {
+          "name": "Orders",
+          "description": "One row per order, with its status, timing, totals and review score.",
+          "rows": 99441
+        },
+        {
+          "name": "Customer summary",
+          "description": "One row per customer: order count, spend, recency and review averages.",
+          "rows": 94990
+        },
+        {
+          "name": "Segmentation snapshot",
+          "description": "One row per customer with a delivered order, as of the snapshot date. Customers without a delivered order are not included. Used for RFM and K-Means.",
+          "rows": 93358,
+          "snapshot_date": "2018-09-01"
+        },
+        {
+          "name": "Repeat-purchase features",
+          "description": "One row per customer per monthly snapshot, with the features and the outcome used by the repeat-purchase models.",
+          "rows": 310870,
+          "snapshots": 10,
+          "first_snapshot": "2017-06-01",
+          "last_snapshot": "2018-03-01"
+        }
+      ]
+    }
+  },
+  "clv": {
+    "status": "available",
+    "data": {
+      "dataset": "Online Retail II (UK online retailer)",
+      "data_period": {
+        "start": "2009-12-01",
+        "end": "2011-12-09"
+      },
+      "customers_scored": 5838,
+      "currency": "GBP (sterling, per the Online Retail II documentation; the currency is not recorded in the model card)",
+      "note": "A separate dataset from the Olist data: the customers cannot be linked."
+    }
+  },
+  "models": {
+    "status": "available",
+    "data": {
+      "repeat_purchase": {
+        "reference_model": "Logistic Regression",
+        "challenger_model": "LightGBM",
+        "trained_on_snapshots": [
+          "2017-06-01",
+          "2017-07-01",
+          "2017-08-01",
+          "2017-09-01",
+          "2017-10-01",
+          "2017-11-01",
+          "2017-12-01",
+          "2018-01-01",
+          "2018-02-01",
+          "2018-03-01"
+        ],
+        "train_rows": 310870,
+        "train_positives": 4247,
+        "created_at": "2026-12-09T13:41:28.671244"
+      },
+      "kmeans": {
+        "clusters": 4,
+        "features": [
+          "recency_days",
+          "monetary",
+          "avg_review_score",
+          "avg_delivery_days",
+          "avg_freight"
+        ]
+      },
+      "rfm": {
+        "customers_fitted": 93358
+      }
+    }
+  },
+  "quality": {
+    "status": "available",
+    "data": {
+      "checks": [
+        {
+          "id": "one_row_per_order",
+          "title": "Each order appears once",
+          "status": "pass",
+          "detail": "99,441 order rows and 99,441 distinct orders."
+        },
+        {
+          "id": "revenue_reconciles",
+          "title": "Customer spend adds up to delivered revenue",
+          "status": "pass",
+          "detail": "Customer spend in the segmentation snapshot totals 15,422,461.77 BRL; delivered revenue is 15,422,461.77 BRL."
+        },
+        {
+          "id": "segmentation_single_snapshot",
+          "title": "The segmentation snapshot has a single date",
+          "status": "pass",
+          "detail": "1 snapshot date(s) in the segmentation snapshot."
+        },
+        {
+          "id": "segmentation_customers_in_summary",
+          "title": "Every segmented customer is in the customer summary",
+          "status": "pass",
+          "detail": "0 segmented customers have no row in the customer summary."
+        },
+        {
+          "id": "features_no_duplicates",
+          "title": "Repeat-purchase features have one row per customer per snapshot",
+          "status": "pass",
+          "detail": "0 customer and snapshot combinations appear more than once."
+        },
+        {
+          "id": "customers_without_summary_row",
+          "title": "Customers with orders but no customer summary row",
+          "status": "info",
+          "detail": "1,106 customers with orders have no row in the customer summary, so their customer pages report 'not found'."
+        }
+      ],
+      "summary": {
+        "pass": 5,
+        "info": 1,
+        "fail": 0
+      }
+    }
+  },
+  "freshness": {
+    "loaded_at": null,
+    "note": "The API does not record when the data was last refreshed. Snapshot dates describe the date the data refers to, not when it was loaded."
+  },
+  "notes": [
+    "Each panel reports its own status. A panel that fails shows 'unavailable' and the rest of the response is still valid.",
+    "No uploads are accepted or stored, so there is no upload history."
   ]
 }
 ```

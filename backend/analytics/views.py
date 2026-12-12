@@ -1,7 +1,7 @@
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import services
+from . import data_sources, services
 
 
 class OverviewView(APIView):
@@ -16,3 +16,10 @@ class CustomerInsightsView(APIView):
 
     def get(self, request):
         return Response(services.customer_insights())
+
+
+class DataSourcesView(APIView):
+    """GET /api/analytics/data-sources/ - the data and models behind the API, with consistency checks."""
+
+    def get(self, request):
+        return Response(data_sources.describe_data_sources())
