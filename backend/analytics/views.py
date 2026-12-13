@@ -1,7 +1,12 @@
+import logging
+
+from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import data_sources, services
+from . import data_sources, retention, services
+
+logger = logging.getLogger(__name__)
 
 
 class OverviewView(APIView):
@@ -23,3 +28,18 @@ class DataSourcesView(APIView):
 
     def get(self, request):
         return Response(data_sources.describe_data_sources())
+
+
+class RetentionSummaryView(APIView):
+    """GET /api/analytics/retention-summary/ - segments needing attention and the scores across segments."""
+
+    def get(self, request):
+        try:
+            payload = retention.retention_summary()
+        except retention.UNAVAILABLE_ERRORS:
+            logger.exception("Retention summary failed")
+            return Response(
+                {"detail": "Retention data is temporarily unavailable.", "code": "service_unavailable"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response(payload)

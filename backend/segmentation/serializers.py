@@ -2,6 +2,8 @@ from rest_framework import serializers
 
 from src.customer_value_rfm import SEGMENT_ORDER
 
+from .services import RFM_ORDERING_CHOICES
+
 # Must match cluster_names in production_kmeans_segmenter.joblib (checked by a test).
 KMEANS_SEGMENT_NAMES = [
     "Recent, small basket",
@@ -17,6 +19,7 @@ class RFMListQuerySerializer(serializers.Serializer):
     limit = serializers.IntegerField(min_value=1, max_value=200, default=50)
     offset = serializers.IntegerField(min_value=0, default=0)
     segment = serializers.ChoiceField(choices=SEGMENT_ORDER, required=False)
+    ordering = serializers.ChoiceField(choices=RFM_ORDERING_CHOICES, default="customer_unique_id")
 
 
 class RFMCustomerSerializer(serializers.Serializer):

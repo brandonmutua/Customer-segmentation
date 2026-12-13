@@ -110,11 +110,35 @@ def get_scored_customers() -> pd.DataFrame:
         return _cache["frame"]
 
 
-def list_rfm_customers(*, limit: int, offset: int, segment: str | None = None):
-    """Return (total_matching, page_of_rows), ordered by customer_unique_id."""
+# Orderings accepted by the list. The key is the name used in the API, the value is the column in the scored table.
+RFM_SORT_FIELDS = {
+    "customer_unique_id": "customer_unique_id",
+    "monetary": "monetary",
+    "recency_days": "recency_days",
+    "purchase_days": "frequency",
+}
+RFM_ORDERING_CHOICES = ["customer_unique_id"] + [
+    choice for name in RFM_SORT_FIELDS if name != "customer_unique_id" for choice in (name, f"-{name}")
+]
+
+
+def list_rfm_customers(
+    *, limit: int, offset: int, segment: str | None = None, ordering: str = "customer_unique_id"
+):
+    """Return (total_matching, page_of_rows). Ties are broken by customer_unique_id so pages are stable."""
+    field = ordering.lstrip("-")
+    if field not in RFM_SORT_FIELDS:
+        raise ValueError(f"Unsupported ordering: {ordering}")
+    column = RFM_SORT_FIELDS[field]
+    descending = ordering.startswith("-")
+
     frame = get_scored_customers()
     if segment:
         frame = frame[frame["segment"] == segment]
+    if column == "customer_unique_id":
+        frame = frame.sort_values("customer_unique_id", ascending=not descending)
+    else:
+        frame = frame.sort_values([column, "customer_unique_id"], ascending=[not descending, True])
     page = frame.iloc[offset : offset + limit]
     return len(frame), page.to_dict("records")
 

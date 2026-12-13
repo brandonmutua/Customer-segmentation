@@ -97,6 +97,11 @@ fi
 
 check "data sources" "/api/analytics/data-sources/" 200 "all(d[k]['status']=='available' for k in ('olist','clv','models','quality')) and [t['rows'] for t in d['olist']['data']['tables']]==[99441,94990,93358,310870] and d['olist']['data']['tables'][3]['snapshots']==10 and d['olist']['data']['customers']==96096 and len(d['quality']['data']['checks'])==6 and all(c['status']!='fail' for c in d['quality']['data']['checks']) and d['freshness']['status']=='available' and d['freshness']['data']['recorded'] is True and d['freshness']['data']['matches_current_data'] is True and isinstance(d['freshness']['data']['recorded_at'], str) and 'marts' not in str(d) and 'staging' not in str(d)"
 
+check "RFM sorted by spend" "/api/segmentation/rfm/?segment=Lapsed%20high-value&ordering=-monetary&limit=5" 200 "d['count']==21087 and len(d['results'])==5 and all(a['monetary']>=b['monetary'] for a,b in zip(d['results'],d['results'][1:]))"
+check "RFM sorted by recency" "/api/segmentation/rfm/?segment=At-risk%20customers&ordering=recency_days&limit=5" 200 "d['count']==565 and len(d['results'])==5 and all(a['recency_days']<=b['recency_days'] for a,b in zip(d['results'],d['results'][1:]))"
+check "RFM old ordering name rejected" "/api/segmentation/rfm/?ordering=frequency" 400
+check "retention summary" "/api/analytics/retention-summary/" 200 "d['rfm']['snapshot_date']=='2018-09-01' and d['scores']['snapshot_date']=='2018-03-01' and [s['segment'] for s in d['segments']]==['Champions','Loyal customers','At-risk customers','Potential loyalists','New customers','Lapsed high-value','Low-value or inactive'] and [s['segment'] for s in d['segments'] if s['needs_attention']]==['At-risk customers','Lapsed high-value'] and sum(s['customers'] for s in d['segments'])==d['coverage']['segmented_customers']==93358 and sum(s['customers_with_scores'] for s in d['segments'])==d['coverage']['with_scores'] and [s['customers'] for s in d['segments'] if s['segment']=='At-risk customers']==[565] and d['scores']['snapshot_in_training_data'] is True and 'marts' not in str(d) and 'staging' not in str(d)"
+
 echo "--- CORS ---"
 if curl -si -H "Origin: https://demo.lovable.app" "$BASE/api/customers/?limit=1" | grep -qi '^access-control-allow-origin: https://demo.lovable.app'; then
   echo "ok   CORS allows the Lovable origin"

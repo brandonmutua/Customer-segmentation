@@ -70,7 +70,8 @@ ENDPOINTS = [
         "description": (
             "RFM scores (1 to 5) and one of seven rule-based segments for each customer in the "
             "segmentation snapshot. Frequency is measured in purchase days. Customers without a "
-            "delivered order are not in the snapshot."
+            "delivered order are not in the snapshot. Sort with `ordering`: customer ID (default), `monetary`, "
+            "`recency_days` or `purchase_days`; put a minus in front for descending (not for customer ID)."
         ),
         "query": RFMListQuerySerializer,
         "examples": [("Two Champions", "/api/segmentation/rfm/?segment=Champions&limit=2")],
@@ -184,6 +185,18 @@ ENDPOINTS = [
         ),
         "query": None,
         "examples": [("Data sources", "/api/analytics/data-sources/")],
+    },
+    {
+        "group": "Analytics", "title": "Retention summary", "path": "/api/analytics/retention-summary/",
+        "description": (
+            "One row per RFM segment with the number of customers, how many of them have repeat-purchase scores "
+            "(`coverage_pct`) and the median and mean score and mean percentile for both models. The segments "
+            "treated as needing attention (`needs_attention`) are chosen by a project rule, not by a model. The "
+            "segments and the scores come from different snapshot dates, so read the `notes` before using the "
+            "table: it shows how earlier scores line up with later segments, not the risk profile of a segment today."
+        ),
+        "query": None,
+        "examples": [("Retention summary", "/api/analytics/retention-summary/")],
     },
 ]
 

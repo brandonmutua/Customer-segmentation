@@ -21,6 +21,7 @@ Generated on 2026-12-13 by `scripts/generate_api_reference.py` from the running 
 | GET | `/api/analytics/overview/` | Dashboard overview |
 | GET | `/api/analytics/customer-insights/` | Customer insights |
 | GET | `/api/analytics/data-sources/` | Data sources |
+| GET | `/api/analytics/retention-summary/` | Retention summary |
 
 ## Conventions
 
@@ -257,7 +258,7 @@ Profile, RFM segment, K-Means segment, repeat-purchase scores and the 10 most re
 
 ### GET /api/segmentation/rfm/
 
-RFM scores (1 to 5) and one of seven rule-based segments for each customer in the segmentation snapshot. Frequency is measured in purchase days. Customers without a delivered order are not in the snapshot.
+RFM scores (1 to 5) and one of seven rule-based segments for each customer in the segmentation snapshot. Frequency is measured in purchase days. Customers without a delivered order are not in the snapshot. Sort with `ordering`: customer ID (default), `monetary`, `recency_days` or `purchase_days`; put a minus in front for descending (not for customer ID).
 
 **Query parameters**
 
@@ -266,6 +267,7 @@ RFM scores (1 to 5) and one of seven rule-based segments for each customer in th
 | `limit` | integer (min 1, max 200) | no | `50` |
 | `offset` | integer (min 0) | no | `0` |
 | `segment` | one of `Champions`, `Loyal customers`, `At-risk customers`, `Potential loyalists`, `New customers`, `Lapsed high-value`, `Low-value or inactive` | no |  |
+| `ordering` | one of `customer_unique_id`, `monetary`, `-monetary`, `recency_days`, `-recency_days`, `purchase_days`, `-purchase_days` | no | `customer_unique_id` |
 
 **Example:** Two Champions, `GET /api/segmentation/rfm/?segment=Champions&limit=2`
 
@@ -1593,6 +1595,176 @@ The data and models the API is built on: dataset names and periods, plain-langua
   "notes": [
     "Each panel reports its own status. A panel that fails shows 'unavailable' and the rest of the response is still valid.",
     "No uploads are accepted or stored, so there is no upload history."
+  ]
+}
+```
+
+### GET /api/analytics/retention-summary/
+
+One row per RFM segment with the number of customers, how many of them have repeat-purchase scores (`coverage_pct`) and the median and mean score and mean percentile for both models. The segments treated as needing attention (`needs_attention`) are chosen by a project rule, not by a model. The segments and the scores come from different snapshot dates, so read the `notes` before using the table: it shows how earlier scores line up with later segments, not the risk profile of a segment today.
+
+**Query parameters:** none.
+
+**Example:** Retention summary, `GET /api/analytics/retention-summary/`
+
+```json
+{
+  "rfm": {
+    "snapshot_date": "2018-09-01",
+    "customers": 93358,
+    "frequency_definition": "distinct purchase days"
+  },
+  "scores": {
+    "snapshot_date": "2018-03-01",
+    "customers_scored": 56630,
+    "snapshot_in_training_data": true,
+    "in_sample_warning": "The production models were fitted on this snapshot, so these scores are in-sample and say nothing about how well the models predict new customers.",
+    "models": {
+      "logistic": "Logistic Regression (reference model)",
+      "lightgbm": "LightGBM (challenger model)"
+    },
+    "note": "Scores rank customers by estimated likelihood of buying again. They are not calibrated probabilities and not guarantees. Percentile is the rank within this snapshot (100 = highest score)."
+  },
+  "coverage": {
+    "segmented_customers": 93358,
+    "with_scores": 55539,
+    "scored_not_in_segmentation": 1091
+  },
+  "attention_rule": "Segments treated as needing attention are chosen by a rule for this project, not by a model: At-risk customers: Customers with two or more purchase days whose last purchase was long ago (recency score 1 or 2). Lapsed high-value: Customers with a single purchase day and a high spend (monetary score 4 or 5) whose last purchase was not recent (recency score 1 to 3).",
+  "segments": [
+    {
+      "segment": "Champions",
+      "needs_attention": false,
+      "attention_description": null,
+      "customers": 890,
+      "customers_with_scores": 542,
+      "coverage_pct": 60.9,
+      "logistic": {
+        "median_score": 0.012785,
+        "mean_score": 0.026813,
+        "mean_percentile": 61.2
+      },
+      "lightgbm": {
+        "median_score": 0.013505,
+        "mean_score": 0.02265,
+        "mean_percentile": 63.3
+      }
+    },
+    {
+      "segment": "Loyal customers",
+      "needs_attention": false,
+      "attention_description": null,
+      "customers": 560,
+      "customers_with_scores": 480,
+      "coverage_pct": 85.71,
+      "logistic": {
+        "median_score": 0.050992,
+        "mean_score": 0.0604,
+        "mean_percentile": 90.96
+      },
+      "lightgbm": {
+        "median_score": 0.045681,
+        "mean_score": 0.047447,
+        "mean_percentile": 90.24
+      }
+    },
+    {
+      "segment": "At-risk customers",
+      "needs_attention": true,
+      "attention_description": "Customers with two or more purchase days whose last purchase was long ago (recency score 1 or 2).",
+      "customers": 565,
+      "customers_with_scores": 565,
+      "coverage_pct": 100.0,
+      "logistic": {
+        "median_score": 0.039604,
+        "mean_score": 0.046563,
+        "mean_percentile": 98.26
+      },
+      "lightgbm": {
+        "median_score": 0.041092,
+        "mean_score": 0.044512,
+        "mean_percentile": 98.27
+      }
+    },
+    {
+      "segment": "Potential loyalists",
+      "needs_attention": false,
+      "attention_description": null,
+      "customers": 14606,
+      "customers_with_scores": 5,
+      "coverage_pct": 0.03,
+      "logistic": {
+        "median_score": 0.005969,
+        "mean_score": 0.006202,
+        "mean_percentile": 2.71
+      },
+      "lightgbm": {
+        "median_score": 0.010256,
+        "mean_score": 0.009373,
+        "mean_percentile": 18.78
+      }
+    },
+    {
+      "segment": "New customers",
+      "needs_attention": false,
+      "attention_description": null,
+      "customers": 21884,
+      "customers_with_scores": 7,
+      "coverage_pct": 0.03,
+      "logistic": {
+        "median_score": 0.00702,
+        "mean_score": 0.016758,
+        "mean_percentile": 30.09
+      },
+      "lightgbm": {
+        "median_score": 0.009673,
+        "mean_score": 0.011702,
+        "mean_percentile": 37.27
+      }
+    },
+    {
+      "segment": "Lapsed high-value",
+      "needs_attention": true,
+      "attention_description": "Customers with a single purchase day and a high spend (monetary score 4 or 5) whose last purchase was not recent (recency score 1 to 3).",
+      "customers": 21087,
+      "customers_with_scores": 20719,
+      "coverage_pct": 98.25,
+      "logistic": {
+        "median_score": 0.011187,
+        "mean_score": 0.011958,
+        "mean_percentile": 46.4
+      },
+      "lightgbm": {
+        "median_score": 0.012143,
+        "mean_score": 0.01257,
+        "mean_percentile": 49.79
+      }
+    },
+    {
+      "segment": "Low-value or inactive",
+      "needs_attention": false,
+      "attention_description": null,
+      "customers": 33766,
+      "customers_with_scores": 33221,
+      "coverage_pct": 98.39,
+      "logistic": {
+        "median_score": 0.011815,
+        "mean_score": 0.012418,
+        "mean_percentile": 51.91
+      },
+      "lightgbm": {
+        "median_score": 0.01208,
+        "mean_score": 0.012396,
+        "mean_percentile": 49.31
+      }
+    }
+  ],
+  "notes": [
+    "RFM segments are as of 2018-09-01; repeat-purchase scores are as of 2018-03-01. The 180 days after 2018-03-01 had already passed by 2018-09-01, so a customer's segment partly reflects purchases made after the scores were computed. Read this table as how earlier scores line up with later segments, not as the risk profile of a segment today.",
+    "Only customers who had ordered before the score date have scores. Coverage shows how many customers of each segment that is; a segment with low coverage is described by few customers.",
+    "Scores rank customers and are not probabilities, so an average score is not an average chance of buying again. Medians and average percentiles are shown because a few very high scores pull averages up. Percentile is the rank within the score snapshot (100 = highest score).",
+    "Segments treated as needing attention are chosen by a rule for this project, not by a model: At-risk customers: Customers with two or more purchase days whose last purchase was long ago (recency score 1 or 2). Lapsed high-value: Customers with a single purchase day and a high spend (monetary score 4 or 5) whose last purchase was not recent (recency score 1 to 3).",
+    "The production models were fitted on this snapshot, so these scores are in-sample and say nothing about how well the models predict new customers."
   ]
 }
 ```
