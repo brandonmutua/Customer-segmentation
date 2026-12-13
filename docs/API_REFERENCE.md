@@ -1,6 +1,6 @@
 # Customer Value Intelligence API reference
 
-Generated on 2026-12-12 by `scripts/generate_api_reference.py` from the running code and the real data. Regenerate it after changing an endpoint.
+Generated on 2026-12-13 by `scripts/generate_api_reference.py` from the running code and the real data. Regenerate it after changing an endpoint.
 
 ## Endpoints
 
@@ -1424,7 +1424,7 @@ Descriptive findings, each with a generated `statement`, the supporting `data`, 
 
 ### GET /api/analytics/data-sources/
 
-The data and models the API is built on: dataset names and periods, plain-language descriptions of the tables with their row counts, model training facts and live consistency checks (`pass`, `info` or `fail`). Each panel has its own `status`. `freshness.loaded_at` is always `null`: the API does not record when the data was refreshed, and snapshot dates describe the data, not when it was loaded.
+The data and models the API is built on: dataset names and periods, plain-language descriptions of the tables with their row counts, model training facts and live consistency checks (`pass`, `info` or `fail`). Each panel has its own `status`. `freshness` reports when the pipeline recorded its last data refresh and whether the current data still matches that record: until one is recorded it says `recorded: false`. Snapshot dates describe the data, not when it was loaded.
 
 **Query parameters:** none.
 
@@ -1571,8 +1571,24 @@ The data and models the API is built on: dataset names and periods, plain-langua
     }
   },
   "freshness": {
-    "loaded_at": null,
-    "note": "The API does not record when the data was last refreshed. Snapshot dates describe the date the data refers to, not when it was loaded."
+    "status": "available",
+    "data": {
+      "recorded": true,
+      "recorded_at": "2026-12-13T17:27:04.039702+00:00",
+      "note": "Recorded for data loaded earlier; the original load time was not captured",
+      "recorded_figures": {
+        "orders": 99441,
+        "customer_summary_rows": 94990,
+        "segmentation_rows": 93358,
+        "feature_rows": 310870,
+        "delivered_revenue": 15422461.77,
+        "segmentation_snapshot_date": "2018-09-01",
+        "last_feature_snapshot": "2018-03-01"
+      },
+      "matches_current_data": true,
+      "differences": [],
+      "explanation": "This is the time the pipeline's refresh step was last recorded, with a short note written then. The row counts and delivered revenue recorded at that time match the current data. A change that leaves those figures unchanged would not show up here."
+    }
   },
   "notes": [
     "Each panel reports its own status. A panel that fails shows 'unavailable' and the rest of the response is still valid.",

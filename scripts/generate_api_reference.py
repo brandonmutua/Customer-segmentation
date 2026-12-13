@@ -179,9 +179,8 @@ ENDPOINTS = [
         "description": (
             "The data and models the API is built on: dataset names and periods, plain-language descriptions "
             "of the tables with their row counts, model training facts and live consistency checks "
-            "(`pass`, `info` or `fail`). Each panel has its own `status`. `freshness.loaded_at` is always `null`: "
-            "the API does not record when the data was refreshed, and snapshot dates describe the data, not "
-            "when it was loaded."
+            "(`pass`, `info` or `fail`). Each panel has its own `status`. `freshness` reports when the pipeline recorded its last data refresh and whether the current data still matches that record: "
+            "until one is recorded it says `recorded: false`. Snapshot dates describe the data, not when it was loaded."
         ),
         "query": None,
         "examples": [("Data sources", "/api/analytics/data-sources/")],

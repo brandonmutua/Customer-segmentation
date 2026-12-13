@@ -85,7 +85,8 @@ class PanelTests(SimpleTestCase):
         self.assertEqual(panel["period"]["first_order"], "2016-09-04")
 
     def test_response_exposes_no_internal_names(self):
-        with patch("analytics.data_sources.collect_facts", return_value=FACTS):
+        with patch("analytics.data_sources.collect_facts", return_value=FACTS), \
+             patch("analytics.data_sources.fetch_latest_refresh", return_value=None):
             text = json.dumps(data_sources.describe_data_sources())
         for forbidden in ("marts", "staging", "customer_rfm", "segmentation_features", "pit_features",
                           "orders_enriched", ".joblib", ".pkl", "/home/", "outputs/", "models/"):
@@ -94,14 +95,16 @@ class PanelTests(SimpleTestCase):
     def test_a_failing_panel_does_not_take_down_the_others(self):
         with patch("analytics.data_sources.collect_facts", side_effect=DatabaseError("boom")), \
              patch("analytics.data_sources.clv_data_panel", return_value={"ok": True}), \
-             patch("analytics.data_sources.models_panel", return_value={"ok": True}):
+             patch("analytics.data_sources.models_panel", return_value={"ok": True}), \
+             patch("analytics.data_sources.fetch_latest_refresh", return_value=None):
             with self.assertLogs("analytics.services", level="ERROR"):
                 result = data_sources.describe_data_sources()
         self.assertEqual(result["olist"], {"status": "unavailable", "data": None})
         self.assertEqual(result["quality"], {"status": "unavailable", "data": None})
         self.assertEqual(result["clv"]["status"], "available")
         self.assertEqual(result["models"]["status"], "available")
-        self.assertIsNone(result["freshness"]["loaded_at"])
+        self.assertEqual(result["freshness"]["status"], "available")
+        self.assertFalse(result["freshness"]["data"]["recorded"])
 
     def test_models_panel_reads_the_real_artifacts(self):
         panel = data_sources.models_panel()

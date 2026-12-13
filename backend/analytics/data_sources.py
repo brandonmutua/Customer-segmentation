@@ -5,6 +5,10 @@ CLV loaders. Nothing is written. Tables and files are described in plain words: 
 and file names are never returned.
 """
 
+import logging
+
+from django.db import DatabaseError
+
 from clv import services as clv_services
 from predictions import services as prediction_services
 from segmentation import kmeans_service
@@ -213,19 +217,116 @@ def quality_panel() -> dict:
     return {"checks": checks, "summary": summarize(checks)}
 
 
+logger = logging.getLogger(__name__)
+
+LOG_EXISTS_SQL = "SELECT to_regclass('marts.data_refresh_log') IS NOT NULL AS present"
+
+LOG_LATEST_SQL = """
+SELECT recorded_at, note, orders_rows, customer_summary_rows, segmentation_rows, feature_rows,
+       segmentation_snapshot_date, last_feature_snapshot, delivered_revenue
+FROM marts.data_refresh_log
+ORDER BY recorded_at DESC, id DESC
+LIMIT 1
+"""
+
+REVENUE_MATCH_TOLERANCE = 0.01
+
+EXPLAIN_NOT_RECORDED = (
+    "No data refresh has been recorded yet, so the API cannot say when the data was last loaded. "
+    "Snapshot dates describe the date the data refers to, not when it was loaded."
+)
+EXPLAIN_MATCHES = (
+    "This is the time the pipeline's refresh step was last recorded, with a short note written then. "
+    "The row counts and delivered revenue recorded at that time match the current data. A change that "
+    "leaves those figures unchanged would not show up here."
+)
+EXPLAIN_CHANGED = (
+    "The current data no longer matches what was recorded: {changes}. The data may have been changed or "
+    "reloaded after this record was written."
+)
+EXPLAIN_NOT_COMPARED = "The current data could not be compared with this record right now."
+
+
+def fetch_latest_refresh() -> dict | None:
+    """The newest refresh record, or None if the log table does not exist or is empty."""
+    exists = _fetch(LOG_EXISTS_SQL)
+    if not exists or not exists[0]["present"]:
+        return None
+    rows = _fetch(LOG_LATEST_SQL)
+    return rows[0] if rows else None
+
+
+def compare_with_live(entry: dict, facts: dict) -> list[str]:
+    """Plain-language names of the recorded figures that differ from the current data. Pure function."""
+    pairs = [
+        ("orders_rows", facts["orders"]["order_rows"], "orders"),
+        ("customer_summary_rows", facts["customer_table"]["rows"], "customer summary rows"),
+        ("segmentation_rows", facts["segmentation"]["rows"], "segmentation snapshot rows"),
+        ("feature_rows", facts["features"]["rows"], "repeat-purchase feature rows"),
+    ]
+    differences = [label for key, live, label in pairs if entry[key] != live]
+    if abs(entry["delivered_revenue"] - facts["orders"]["delivered_revenue"]) >= REVENUE_MATCH_TOLERANCE:
+        differences.append("delivered revenue")
+    return differences
+
+
+def build_freshness(entry: dict | None, facts: dict | None) -> dict:
+    """The freshness payload from a refresh record and the live counts (either may be missing). Pure function."""
+    if entry is None:
+        return {
+            "recorded": False,
+            "recorded_at": None,
+            "note": None,
+            "recorded_figures": None,
+            "matches_current_data": None,
+            "differences": [],
+            "explanation": EXPLAIN_NOT_RECORDED,
+        }
+    if facts is None:
+        differences, matches, explanation = [], None, EXPLAIN_NOT_COMPARED
+    else:
+        differences = compare_with_live(entry, facts)
+        if differences:
+            matches, explanation = False, EXPLAIN_CHANGED.format(changes=", ".join(differences))
+        else:
+            matches, explanation = True, EXPLAIN_MATCHES
+    return {
+        "recorded": True,
+        "recorded_at": entry["recorded_at"],
+        "note": entry["note"],
+        "recorded_figures": {
+            "orders": entry["orders_rows"],
+            "customer_summary_rows": entry["customer_summary_rows"],
+            "segmentation_rows": entry["segmentation_rows"],
+            "feature_rows": entry["feature_rows"],
+            "delivered_revenue": entry["delivered_revenue"],
+            "segmentation_snapshot_date": entry["segmentation_snapshot_date"],
+            "last_feature_snapshot": entry["last_feature_snapshot"],
+        },
+        "matches_current_data": matches,
+        "differences": differences,
+        "explanation": explanation,
+    }
+
+
+def freshness_panel() -> dict:
+    entry = fetch_latest_refresh()
+    facts = None
+    if entry is not None:
+        try:
+            facts = collect_facts()
+        except (DatabaseError, AnalyticsUnavailable):
+            logger.warning("Could not read the current counts to compare with the refresh record", exc_info=True)
+    return build_freshness(entry, facts)
+
+
 def describe_data_sources() -> dict:
     return {
         "olist": _panel("data sources: olist", olist_panel),
         "clv": _panel("data sources: clv", clv_data_panel),
         "models": _panel("data sources: models", models_panel),
         "quality": _panel("data sources: quality checks", quality_panel),
-        "freshness": {
-            "loaded_at": None,
-            "note": (
-                "The API does not record when the data was last refreshed. Snapshot dates describe the date "
-                "the data refers to, not when it was loaded."
-            ),
-        },
+        "freshness": _panel("data sources: freshness", freshness_panel),
         "notes": [
             "Each panel reports its own status. A panel that fails shows 'unavailable' and the rest of the "
             "response is still valid.",
