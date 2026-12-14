@@ -198,6 +198,19 @@ ENDPOINTS = [
         "query": None,
         "examples": [("Retention summary", "/api/analytics/retention-summary/")],
     },
+    {
+        "group": "Analytics", "title": "CSV exports", "path": "/api/analytics/exports/",
+        "description": (
+            "Lists the CSV downloads. Each one is at `/api/analytics/exports/{key}.csv` and contains the same data "
+            "as the matching list endpoint, without pagination, with the same filters and sort orders (the filters of "
+            "each download are listed here). A download returns `text/csv` with a header row, and an empty cell means "
+            "the value is missing. A file above `max_rows` is refused with the error code `export_too_large`; narrow "
+            "it with the filters. Downloads have a stricter rate limit than other endpoints. Each download has `notes` "
+            "that carry the same caveats as the page it matches."
+        ),
+        "query": None,
+        "examples": [("List of exports", "/api/analytics/exports/")],
+    },
 ]
 
 ERROR_CODES = [
@@ -205,6 +218,7 @@ ERROR_CODES = [
     ("unknown_snapshot", 400, "The requested snapshot does not exist. `available_snapshots` lists the valid dates."),
     ("not_found", 404, "The customer or endpoint does not exist."),
     ("method_not_allowed", 405, "Only GET is supported."),
+    ("export_too_large", 400, "A CSV download would exceed the row limit. Narrow it with the filters."),
     ("throttled", 429, "Too many requests. The `Retry-After` header says how many seconds to wait."),
     ("service_unavailable", 503, "A data source or model file is temporarily unavailable. Retry later."),
     ("server_error", 500, "Unexpected error. Details are logged on the server only."),
@@ -274,7 +288,7 @@ def main() -> None:
     w("")
     w("## Conventions")
     w("")
-    w("- **Access.** Every endpoint is `GET`, returns JSON and needs no authentication. "
+    w("- **Access.** Every endpoint is `GET`, returns JSON (apart from the CSV downloads listed under exports) and needs no authentication. "
       f"Requests are rate limited to **{rate}** per client address; above that the API returns 429.")
     w("- **Browsers (CORS).** Browsers can call the API only from the origins listed in the server's "
       "`CORS_ALLOWED_ORIGINS` setting. In local development, localhost and `*.lovable.app` are also allowed.")

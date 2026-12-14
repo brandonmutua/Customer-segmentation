@@ -162,6 +162,8 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle"],
     "DEFAULT_THROTTLE_RATES": {
         "anon": "100000/min" if TESTING else os.getenv("API_THROTTLE_RATE", "120/min"),
+        # CSV downloads read many rows, so they have a stricter limit of their own.
+        "exports": "100000/min" if TESTING else os.getenv("EXPORT_THROTTLE_RATE", "10/min"),
     },
     # Number of reverse proxies in front of the app. 0 means "trust only the connecting
     # address", so a client cannot dodge the limit with a fake X-Forwarded-For header.
@@ -276,3 +278,14 @@ LOGGING = {
         "django.request": {"level": "CRITICAL" if TESTING else LOG_LEVEL, "propagate": True},
     },
 }
+
+
+# --------------------------------------------------------------------------
+# CSV exports
+# --------------------------------------------------------------------------
+# A download with more than this many rows is refused. The full customer list has about 95,000 rows.
+# Lower it to stop bulk downloads in a public deployment.
+EXPORT_MAX_ROWS = int(os.getenv("EXPORT_MAX_ROWS", "100000"))
+
+# Lets browser code on another origin read these headers of a download.
+CORS_EXPOSE_HEADERS = ["Content-Disposition", "X-Export-Row-Count"]

@@ -1,6 +1,6 @@
 # Customer Value Intelligence API reference
 
-Generated on 2026-12-13 by `scripts/generate_api_reference.py` from the running code and the real data. Regenerate it after changing an endpoint.
+Generated on 2026-12-14 by `scripts/generate_api_reference.py` from the running code and the real data. Regenerate it after changing an endpoint.
 
 ## Endpoints
 
@@ -22,10 +22,11 @@ Generated on 2026-12-13 by `scripts/generate_api_reference.py` from the running 
 | GET | `/api/analytics/customer-insights/` | Customer insights |
 | GET | `/api/analytics/data-sources/` | Data sources |
 | GET | `/api/analytics/retention-summary/` | Retention summary |
+| GET | `/api/analytics/exports/` | CSV exports |
 
 ## Conventions
 
-- **Access.** Every endpoint is `GET`, returns JSON and needs no authentication. Requests are rate limited to **120/min** per client address; above that the API returns 429.
+- **Access.** Every endpoint is `GET`, returns JSON (apart from the CSV downloads listed under exports) and needs no authentication. Requests are rate limited to **120/min** per client address; above that the API returns 429.
 - **Browsers (CORS).** Browsers can call the API only from the origins listed in the server's `CORS_ALLOWED_ORIGINS` setting. In local development, localhost and `*.lovable.app` are also allowed.
 - **Pagination.** List endpoints take `limit` and `offset` and return `count` (the total number of matches), `limit`, `offset`, `metadata` where there is one, and `results`. Sorting always breaks ties by customer id, so pages are stable.
 - **Two datasets.** Olist (a Brazilian marketplace, 2016-2018) powers customers, segmentation, predictions and analytics; amounts are in BRL. Online Retail II (a UK retailer, 2009-2011) powers CLV; the currency is not recorded in the model card and is taken to be GBP from the dataset documentation. Their customer ids cannot be linked, so CLV is never joined to Olist customers.
@@ -55,6 +56,7 @@ Branch on `code`, show `detail`. Validation errors add an `errors` object keyed 
 | `unknown_snapshot` | 400 | The requested snapshot does not exist. `available_snapshots` lists the valid dates. |
 | `not_found` | 404 | The customer or endpoint does not exist. |
 | `method_not_allowed` | 405 | Only GET is supported. |
+| `export_too_large` | 400 | A CSV download would exceed the row limit. Narrow it with the filters. |
 | `throttled` | 429 | Too many requests. The `Retry-After` header says how many seconds to wait. |
 | `service_unavailable` | 503 | A data source or model file is temporarily unavailable. Retry later. |
 | `server_error` | 500 | Unexpected error. Details are logged on the server only. |
@@ -1765,6 +1767,558 @@ One row per RFM segment with the number of customers, how many of them have repe
     "Scores rank customers and are not probabilities, so an average score is not an average chance of buying again. Medians and average percentiles are shown because a few very high scores pull averages up. Percentile is the rank within the score snapshot (100 = highest score).",
     "Segments treated as needing attention are chosen by a rule for this project, not by a model: At-risk customers: Customers with two or more purchase days whose last purchase was long ago (recency score 1 or 2). Lapsed high-value: Customers with a single purchase day and a high spend (monetary score 4 or 5) whose last purchase was not recent (recency score 1 to 3).",
     "The production models were fitted on this snapshot, so these scores are in-sample and say nothing about how well the models predict new customers."
+  ]
+}
+```
+
+### GET /api/analytics/exports/
+
+Lists the CSV downloads. Each one is at `/api/analytics/exports/{key}.csv` and contains the same data as the matching list endpoint, without pagination, with the same filters and sort orders (the filters of each download are listed here). A download returns `text/csv` with a header row, and an empty cell means the value is missing. A file above `max_rows` is refused with the error code `export_too_large`; narrow it with the filters. Downloads have a stricter rate limit than other endpoints. Each download has `notes` that carry the same caveats as the page it matches.
+
+**Query parameters:** none.
+
+**Example:** List of exports, `GET /api/analytics/exports/`
+
+```json
+{
+  "max_rows": 100000,
+  "exports": [
+    {
+      "key": "customers",
+      "title": "Customers",
+      "description": "Olist customers from the customer summary, with the same filters and sort orders as the customer list.",
+      "path": "/api/analytics/exports/customers.csv",
+      "filters": [
+        {
+          "name": "min_orders",
+          "type": "whole number (minimum 1)",
+          "allowed": null,
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "max_recency_days",
+          "type": "whole number (minimum 0)",
+          "allowed": null,
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "ordering",
+          "type": "one of the allowed values",
+          "allowed": [
+            "customer_unique_id",
+            "monetary",
+            "order_count",
+            "recency_days",
+            "-customer_unique_id",
+            "-monetary",
+            "-order_count",
+            "-recency_days"
+          ],
+          "required": false,
+          "default": "customer_unique_id"
+        }
+      ],
+      "columns": [
+        {
+          "name": "customer_unique_id",
+          "description": "Customer ID: 32 lowercase hexadecimal characters. Open this column as text in a spreadsheet."
+        },
+        {
+          "name": "first_order_date",
+          "description": "Date of the customer's first order (YYYY-MM-DD)."
+        },
+        {
+          "name": "last_order_date",
+          "description": "Date of the customer's last order (YYYY-MM-DD)."
+        },
+        {
+          "name": "order_count",
+          "description": "Number of orders. Several orders placed on one day count separately."
+        },
+        {
+          "name": "total_spent_brl",
+          "description": "Total spent, as recorded in the customer summary, in Brazilian real (BRL)."
+        },
+        {
+          "name": "avg_order_value_brl",
+          "description": "Average value of an order, in BRL."
+        },
+        {
+          "name": "avg_review_score",
+          "description": "Average review score, from 1 to 5."
+        },
+        {
+          "name": "days_since_last_order",
+          "description": "Days from the last order to the dataset's reference date."
+        }
+      ],
+      "notes": [
+        "Customers who have orders but no row in the customer summary are not in this file.",
+        "The customer summary's late-delivery rate is left out until its definition is documented."
+      ]
+    },
+    {
+      "key": "rfm-segments",
+      "title": "RFM segments",
+      "description": "Each customer's RFM scores and segment, with the same filter and sort orders as the RFM list.",
+      "path": "/api/analytics/exports/rfm-segments.csv",
+      "filters": [
+        {
+          "name": "segment",
+          "type": "one of the allowed values",
+          "allowed": [
+            "Champions",
+            "Loyal customers",
+            "At-risk customers",
+            "Potential loyalists",
+            "New customers",
+            "Lapsed high-value",
+            "Low-value or inactive"
+          ],
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "ordering",
+          "type": "one of the allowed values",
+          "allowed": [
+            "customer_unique_id",
+            "monetary",
+            "-monetary",
+            "recency_days",
+            "-recency_days",
+            "purchase_days",
+            "-purchase_days"
+          ],
+          "required": false,
+          "default": "customer_unique_id"
+        }
+      ],
+      "columns": [
+        {
+          "name": "customer_unique_id",
+          "description": "Customer ID (open as text in a spreadsheet)."
+        },
+        {
+          "name": "segment",
+          "description": "RFM segment, one of seven rule-based groups."
+        },
+        {
+          "name": "r_score",
+          "description": "Recency score from 1 to 5 (5 = most recent)."
+        },
+        {
+          "name": "f_score",
+          "description": "Frequency score from 1 to 5 (5 = most purchase days)."
+        },
+        {
+          "name": "m_score",
+          "description": "Monetary score from 1 to 5 (5 = highest spend)."
+        },
+        {
+          "name": "days_since_last_order",
+          "description": "Days from the last order to snapshot_date."
+        },
+        {
+          "name": "purchase_days",
+          "description": "Number of distinct days with an order. Several orders on one day count once."
+        },
+        {
+          "name": "total_spent_brl",
+          "description": "Payment total of the customer's delivered orders, in BRL."
+        },
+        {
+          "name": "snapshot_date",
+          "description": "The date the segmentation refers to (YYYY-MM-DD)."
+        }
+      ],
+      "notes": [
+        "Customers without a delivered order are not in the segmentation snapshot, so they are not in this file.",
+        "Purchase days count distinct days with an order. Several orders on one day count once."
+      ]
+    },
+    {
+      "key": "kmeans-clusters",
+      "title": "K-Means clusters",
+      "description": "Each customer's K-Means cluster, with the same filter as the cluster list.",
+      "path": "/api/analytics/exports/kmeans-clusters.csv",
+      "filters": [
+        {
+          "name": "segment",
+          "type": "one of the allowed values",
+          "allowed": [
+            "Recent, small basket",
+            "Older, low spend",
+            "Poor delivery experience",
+            "High-spend, high-freight"
+          ],
+          "required": false,
+          "default": null
+        }
+      ],
+      "columns": [
+        {
+          "name": "customer_unique_id",
+          "description": "Customer ID (open as text in a spreadsheet)."
+        },
+        {
+          "name": "cluster",
+          "description": "Cluster number."
+        },
+        {
+          "name": "segment",
+          "description": "Cluster name, describing the cluster's averages."
+        },
+        {
+          "name": "days_since_last_order",
+          "description": "Days from the last order to snapshot_date."
+        },
+        {
+          "name": "purchase_days",
+          "description": "Number of distinct days with an order."
+        },
+        {
+          "name": "total_spent_brl",
+          "description": "Payment total of the customer's delivered orders, in BRL."
+        },
+        {
+          "name": "avg_review_score",
+          "description": "Average review score, from 1 to 5. Empty when missing."
+        },
+        {
+          "name": "avg_delivery_days",
+          "description": "Average days from purchase to delivery. Empty when missing."
+        },
+        {
+          "name": "avg_freight_brl",
+          "description": "Average freight cost per order, in BRL."
+        },
+        {
+          "name": "input_filled_in",
+          "description": "true when a missing review score or delivery time was filled with the median before the cluster was assigned."
+        },
+        {
+          "name": "snapshot_date",
+          "description": "The date the clustering refers to (YYYY-MM-DD)."
+        }
+      ],
+      "notes": [
+        "Clusters are descriptive groups named from each cluster's averages. They are not ranked and do not predict behaviour.",
+        "Empty review score or delivery cells are original missing values; input_filled_in marks the rows where the model filled them with the median.",
+        "Customers without a delivered order are not included."
+      ]
+    },
+    {
+      "key": "repeat-purchase",
+      "title": "Repeat-purchase scores: Logistic Regression (reference model)",
+      "description": "The reference model's stored scores for one snapshot, with the same filters as the scores list.",
+      "path": "/api/analytics/exports/repeat-purchase.csv",
+      "filters": [
+        {
+          "name": "snapshot",
+          "type": "date, YYYY-MM-DD",
+          "allowed": null,
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "customer_id",
+          "type": "text matching ^[0-9a-f]{32}$",
+          "allowed": null,
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "ordering",
+          "type": "one of the allowed values",
+          "allowed": [
+            "-score",
+            "score",
+            "customer_unique_id"
+          ],
+          "required": false,
+          "default": "-score"
+        }
+      ],
+      "columns": [
+        {
+          "name": "customer_unique_id",
+          "description": "Customer ID (open as text in a spreadsheet)."
+        },
+        {
+          "name": "score",
+          "description": "Ranking score. Higher means a higher rank. Not a probability."
+        },
+        {
+          "name": "percentile",
+          "description": "Rank within the snapshot, where 100 is the highest score."
+        },
+        {
+          "name": "model",
+          "description": "Which model produced the score."
+        },
+        {
+          "name": "snapshot_date",
+          "description": "The date the scores refer to (YYYY-MM-DD)."
+        },
+        {
+          "name": "snapshot_in_training_data",
+          "description": "true when the model was fitted on this snapshot (in-sample scores)."
+        }
+      ],
+      "notes": [
+        "score ranks customers. It is not a probability or a percentage chance.",
+        "percentile is the rank within the snapshot (100 = highest score).",
+        "snapshot_in_training_data is true when the model was fitted on this snapshot, so the scores are in-sample.",
+        "Scores are as of snapshot_date and describe the 180 days after it."
+      ]
+    },
+    {
+      "key": "repeat-purchase-challenger",
+      "title": "Repeat-purchase scores: LightGBM (challenger model)",
+      "description": "The challenger model's stored scores for one snapshot. The challenger has not been promoted.",
+      "path": "/api/analytics/exports/repeat-purchase-challenger.csv",
+      "filters": [
+        {
+          "name": "snapshot",
+          "type": "date, YYYY-MM-DD",
+          "allowed": null,
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "customer_id",
+          "type": "text matching ^[0-9a-f]{32}$",
+          "allowed": null,
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "ordering",
+          "type": "one of the allowed values",
+          "allowed": [
+            "-score",
+            "score",
+            "customer_unique_id"
+          ],
+          "required": false,
+          "default": "-score"
+        }
+      ],
+      "columns": [
+        {
+          "name": "customer_unique_id",
+          "description": "Customer ID (open as text in a spreadsheet)."
+        },
+        {
+          "name": "score",
+          "description": "Ranking score. Higher means a higher rank. Not a probability."
+        },
+        {
+          "name": "percentile",
+          "description": "Rank within the snapshot, where 100 is the highest score."
+        },
+        {
+          "name": "model",
+          "description": "Which model produced the score."
+        },
+        {
+          "name": "snapshot_date",
+          "description": "The date the scores refer to (YYYY-MM-DD)."
+        },
+        {
+          "name": "snapshot_in_training_data",
+          "description": "true when the model was fitted on this snapshot (in-sample scores)."
+        }
+      ],
+      "notes": [
+        "score ranks customers. It is not a probability or a percentage chance.",
+        "percentile is the rank within the snapshot (100 = highest score).",
+        "snapshot_in_training_data is true when the model was fitted on this snapshot, so the scores are in-sample.",
+        "Scores are as of snapshot_date and describe the 180 days after it."
+      ]
+    },
+    {
+      "key": "repeat-purchase-compare",
+      "title": "Repeat-purchase scores: both models",
+      "description": "Both models' stored scores side by side for one snapshot.",
+      "path": "/api/analytics/exports/repeat-purchase-compare.csv",
+      "filters": [
+        {
+          "name": "snapshot",
+          "type": "date, YYYY-MM-DD",
+          "allowed": null,
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "customer_id",
+          "type": "text matching ^[0-9a-f]{32}$",
+          "allowed": null,
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "ordering",
+          "type": "one of the allowed values",
+          "allowed": [
+            "-logistic_score",
+            "logistic_score",
+            "-lightgbm_score",
+            "lightgbm_score",
+            "customer_unique_id"
+          ],
+          "required": false,
+          "default": "-logistic_score"
+        }
+      ],
+      "columns": [
+        {
+          "name": "customer_unique_id",
+          "description": "Customer ID (open as text in a spreadsheet)."
+        },
+        {
+          "name": "logistic_score",
+          "description": "Logistic Regression (reference model) ranking score. Not a probability."
+        },
+        {
+          "name": "logistic_percentile",
+          "description": "Logistic Regression rank within the snapshot (100 = highest)."
+        },
+        {
+          "name": "lightgbm_score",
+          "description": "LightGBM (challenger model) ranking score. Not a probability."
+        },
+        {
+          "name": "lightgbm_percentile",
+          "description": "LightGBM rank within the snapshot (100 = highest)."
+        },
+        {
+          "name": "snapshot_date",
+          "description": "The date the scores refer to (YYYY-MM-DD)."
+        },
+        {
+          "name": "snapshot_in_training_data",
+          "description": "true when the models were fitted on this snapshot (in-sample scores)."
+        }
+      ],
+      "notes": [
+        "score ranks customers. It is not a probability or a percentage chance.",
+        "percentile is the rank within the snapshot (100 = highest score).",
+        "snapshot_in_training_data is true when the model was fitted on this snapshot, so the scores are in-sample.",
+        "Scores are as of snapshot_date and describe the 180 days after it."
+      ]
+    },
+    {
+      "key": "clv",
+      "title": "Customer lifetime value (Online Retail II)",
+      "description": "Customer lifetime value from the separate Online Retail II dataset, with the same filters and sort orders as the CLV list.",
+      "path": "/api/analytics/exports/clv.csv",
+      "filters": [
+        {
+          "name": "tier",
+          "type": "one of the allowed values",
+          "allowed": [
+            "Top 10%",
+            "Next 40%",
+            "Bottom 50%"
+          ],
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "customer_id",
+          "type": "whole number (minimum 1)",
+          "allowed": null,
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "ordering",
+          "type": "one of the allowed values",
+          "allowed": [
+            "-clv_12m",
+            "clv_12m",
+            "-clv_6m",
+            "clv_6m",
+            "-historical_revenue",
+            "historical_revenue",
+            "-p_alive",
+            "p_alive",
+            "customer_id",
+            "-customer_id"
+          ],
+          "required": false,
+          "default": "-clv_12m"
+        }
+      ],
+      "columns": [
+        {
+          "name": "customer_id",
+          "description": "Online Retail II customer number. It cannot be linked to the Olist customers."
+        },
+        {
+          "name": "tier",
+          "description": "Top 10%, Next 40% or Bottom 50% of customers by 12-month CLV."
+        },
+        {
+          "name": "clv_6m_gbp",
+          "description": "Expected revenue over the next 180 days (the validated horizon), in pounds sterling."
+        },
+        {
+          "name": "clv_12m_gbp",
+          "description": "Expected revenue over 360 days, in pounds sterling. An extrapolation beyond the validated 180 days."
+        },
+        {
+          "name": "expected_order_value_gbp",
+          "description": "Expected value of one order, in pounds sterling."
+        },
+        {
+          "name": "spend_basis",
+          "description": "own_repeat_average, or estimated_from_first_purchase for customers with no repeat purchase."
+        },
+        {
+          "name": "probability_still_active",
+          "description": "The model's estimate, between 0 and 1, that the customer has not stopped buying."
+        },
+        {
+          "name": "repeat_purchase_days",
+          "description": "Repeat purchase days (the first purchase is not counted)."
+        },
+        {
+          "name": "days_since_last_purchase",
+          "description": "Days since the customer's last purchase."
+        },
+        {
+          "name": "customer_age_days",
+          "description": "Days from the first purchase to the end of the data."
+        },
+        {
+          "name": "first_order_value_gbp",
+          "description": "Value of the first purchase, in pounds sterling."
+        },
+        {
+          "name": "historical_revenue_gbp",
+          "description": "Total revenue from the customer so far, in pounds sterling."
+        }
+      ],
+      "notes": [
+        "A separate dataset (Online Retail II, a UK retailer). Its customers cannot be linked to the Olist customers.",
+        "Amounts are expected revenue, not profit. They are in pounds sterling (GBP), as stated in the dataset documentation.",
+        "clv_6m_gbp covers 180 days, the validated horizon. clv_12m_gbp covers 360 days and is an extrapolation.",
+        "spend_basis says whether expected_order_value_gbp comes from the customer's own repeat purchases or is estimated from the first purchase."
+      ]
+    }
+  ],
+  "notes": [
+    "A download contains the same data as the matching list, without pagination. Filters and sort orders work the same way.",
+    "Files are UTF-8 comma-separated text with a header row. An empty cell means the value is missing; it is never zero.",
+    "Text that starts with = + - or @ is written with a leading apostrophe so spreadsheets do not run it as a formula. Numbers are written as numbers.",
+    "A file with more than 100,000 rows is refused (error code export_too_large). Narrow it with the filters.",
+    "Files are built when you ask for them. Nothing is stored.",
+    "Amounts in the Olist files are in Brazilian real (_brl). The CLV file uses a separate dataset and amounts in pounds sterling (_gbp). Never add the two together."
   ]
 }
 ```

@@ -13,7 +13,7 @@ LOG=/tmp/runserver.log
 
 SERVER_PID=""
 if [ -z "${BASE_URL:-}" ]; then
-  API_THROTTLE_RATE=100000/min python manage.py runserver --noreload "$PORT" > "$LOG" 2>&1 &
+  API_THROTTLE_RATE=100000/min EXPORT_THROTTLE_RATE=100000/min python manage.py runserver --noreload "$PORT" > "$LOG" 2>&1 &
   SERVER_PID=$!
   trap 'kill "$SERVER_PID" 2>/dev/null' EXIT
 fi
@@ -101,6 +101,30 @@ check "RFM sorted by spend" "/api/segmentation/rfm/?segment=Lapsed%20high-value&
 check "RFM sorted by recency" "/api/segmentation/rfm/?segment=At-risk%20customers&ordering=recency_days&limit=5" 200 "d['count']==565 and len(d['results'])==5 and all(a['recency_days']<=b['recency_days'] for a,b in zip(d['results'],d['results'][1:]))"
 check "RFM old ordering name rejected" "/api/segmentation/rfm/?ordering=frequency" 400
 check "retention summary" "/api/analytics/retention-summary/" 200 "d['rfm']['snapshot_date']=='2018-09-01' and d['scores']['snapshot_date']=='2018-03-01' and [s['segment'] for s in d['segments']]==['Champions','Loyal customers','At-risk customers','Potential loyalists','New customers','Lapsed high-value','Low-value or inactive'] and [s['segment'] for s in d['segments'] if s['needs_attention']]==['At-risk customers','Lapsed high-value'] and sum(s['customers'] for s in d['segments'])==d['coverage']['segmented_customers']==93358 and sum(s['customers_with_scores'] for s in d['segments'])==d['coverage']['with_scores'] and [s['customers'] for s in d['segments'] if s['segment']=='At-risk customers']==[565] and d['scores']['snapshot_in_training_data'] is True and 'marts' not in str(d) and 'staging' not in str(d)"
+
+echo "--- CSV exports ---"
+check_csv() {  # check_csv LABEL URL EXPECTED_DATA_ROWS HEADER_START
+  local label="$1" url="$2" rows="$3" header="$4" code lines first count
+  code=$(curl -s --max-time 120 -D /tmp/csv_headers.txt -o /tmp/csv_body.csv -w '%{http_code}' "$BASE$url")
+  if [ "$code" != 200 ]; then echo "FAIL $label: HTTP $code"; fail=1; return; fi
+  lines=$(wc -l < /tmp/csv_body.csv)
+  first=$(head -n 1 /tmp/csv_body.csv | tr -d '\r')
+  count=$(grep -i '^x-export-row-count:' /tmp/csv_headers.txt | tr -d '\r' | awk '{print $2}')
+  if [ "$lines" != "$((rows + 1))" ] || [ "$count" != "$rows" ] || [[ "$first" != "$header"* ]] \
+     || ! grep -qi '^content-type: text/csv' /tmp/csv_headers.txt \
+     || ! grep -qi '^content-disposition: attachment' /tmp/csv_headers.txt; then
+    echo "FAIL $label: lines=$lines count=$count header='$first'"; fail=1; return
+  fi
+  echo "ok   $label"
+}
+check "export index" "/api/analytics/exports/" 200 "len(d['exports'])==7 and d['max_rows']>0 and all(e['columns'] and e['notes'] for e in d['exports']) and 'marts' not in str(d) and 'staging' not in str(d)"
+check_csv "export: customers with 2+ orders" "/api/analytics/exports/customers.csv?min_orders=2" 2888 "customer_unique_id,first_order_date,last_order_date,order_count,total_spent_brl"
+check_csv "export: RFM Champions" "/api/analytics/exports/rfm-segments.csv?segment=Champions" 890 "customer_unique_id,segment,r_score"
+check_csv "export: K-Means cluster" "/api/analytics/exports/kmeans-clusters.csv?segment=Poor%20delivery%20experience" 13431 "customer_unique_id,cluster,segment"
+check_csv "export: repeat-purchase scores" "/api/analytics/exports/repeat-purchase.csv" 56630 "customer_unique_id,score,percentile"
+check_csv "export: CLV top tier" "/api/analytics/exports/clv.csv?tier=Top%2010%25" 584 "customer_id,tier,clv_6m_gbp,clv_12m_gbp"
+check "export with a bad filter" "/api/analytics/exports/clv.csv?tier=Nonsense" 400
+check "unknown export" "/api/analytics/exports/nothing.csv" 404
 
 echo "--- CORS ---"
 if curl -si -H "Origin: https://demo.lovable.app" "$BASE/api/customers/?limit=1" | grep -qi '^access-control-allow-origin: https://demo.lovable.app'; then
