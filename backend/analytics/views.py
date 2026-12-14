@@ -4,7 +4,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import data_sources, retention, services
+from . import cohorts, data_sources, retention, services
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +40,21 @@ class RetentionSummaryView(APIView):
             logger.exception("Retention summary failed")
             return Response(
                 {"detail": "Retention data is temporarily unavailable.", "code": "service_unavailable"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response(payload)
+
+
+class CohortsView(APIView):
+    """GET /api/analytics/cohorts/ - how many customers of each first-order month bought again, month by month."""
+
+    def get(self, request):
+        try:
+            payload = cohorts.cohort_retention()
+        except cohorts.UNAVAILABLE_ERRORS:
+            logger.exception("Cohort retention failed")
+            return Response(
+                {"detail": "Cohort data is temporarily unavailable.", "code": "service_unavailable"},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         return Response(payload)

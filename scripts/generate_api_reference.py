@@ -140,6 +140,19 @@ ENDPOINTS = [
         "examples": [("Performance", "/api/predictions/models/")],
     },
     {
+        "group": "Predictions", "title": "Input schema for scoring new rows", "path": "/api/predictions/input-schema/",
+        "description": (
+            "What `POST /api/predictions/score/` needs. Lists the engineered features each model uses, whether each is "
+            "required, the range observed in the reference snapshot, the request format and limits, and an example row "
+            "built from the median values. Scoring takes JSON `{\"model\": \"both\", \"rows\": [{\"id\": \"...\", "
+            "\"features\": {...}}]}` and returns a score and a percentile per model for each row. Every row is "
+            "validated first and nothing is scored if any row is invalid. Nothing is stored. Scores are rankings, not "
+            "probabilities."
+        ),
+        "query": None,
+        "examples": [("Input schema", "/api/predictions/input-schema/")],
+    },
+    {
         "group": "Customer lifetime value", "title": "CLV scores", "path": "/api/clv/",
         "description": (
             "Customer lifetime value from the separate Online Retail II dataset (UK retailer, "
@@ -211,13 +224,28 @@ ENDPOINTS = [
         "query": None,
         "examples": [("List of exports", "/api/analytics/exports/")],
     },
+    {
+        "group": "Analytics", "title": "Cohort retention", "path": "/api/analytics/cohorts/",
+        "description": (
+            "Customers grouped by the month of their first delivered order, followed month by month: how many "
+            "bought in each later month (`active_*`) and how many bought again by then (`returned_by_*`, "
+            "cumulative). Only complete months are used, and a month that cannot be observed yet is absent, not "
+            "zero. Cohorts from months with few orders have `complete_cohort` set to false. `overall` pools the "
+            "complete cohorts. Most customers buy once, so percentages are small."
+        ),
+        "query": None,
+        "examples": [("Cohort retention", "/api/analytics/cohorts/")],
+    },
 ]
 
 ERROR_CODES = [
     ("validation_error", 400, "A query parameter is invalid. `errors` lists the problem per parameter."),
     ("unknown_snapshot", 400, "The requested snapshot does not exist. `available_snapshots` lists the valid dates."),
     ("not_found", 404, "The customer or endpoint does not exist."),
-    ("method_not_allowed", 405, "Only GET is supported."),
+    ("method_not_allowed", 405, "This endpoint does not support that method."),
+    ("invalid_rows", 400, "Some rows sent for scoring are invalid. `errors.rows` lists the problems per row; nothing was scored."),
+    ("too_many_rows", 400, "More rows were sent for scoring than the limit allows."),
+    ("payload_too_large", 413, "The request body is larger than the limit."),
     ("export_too_large", 400, "A CSV download would exceed the row limit. Narrow it with the filters."),
     ("throttled", 429, "Too many requests. The `Retry-After` header says how many seconds to wait."),
     ("service_unavailable", 503, "A data source or model file is temporarily unavailable. Retry later."),
@@ -288,7 +316,7 @@ def main() -> None:
     w("")
     w("## Conventions")
     w("")
-    w("- **Access.** Every endpoint is `GET`, returns JSON (apart from the CSV downloads listed under exports) and needs no authentication. "
+    w("- **Access.** Every endpoint is a `GET` request, except scoring (`POST /api/predictions/score/`), and returns JSON (apart from the CSV downloads listed under exports) and needs no authentication. "
       f"Requests are rate limited to **{rate}** per client address; above that the API returns 429.")
     w("- **Browsers (CORS).** Browsers can call the API only from the origins listed in the server's "
       "`CORS_ALLOWED_ORIGINS` setting. In local development, localhost and `*.lovable.app` are also allowed.")

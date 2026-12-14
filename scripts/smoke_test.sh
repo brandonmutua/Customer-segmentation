@@ -13,7 +13,7 @@ LOG=/tmp/runserver.log
 
 SERVER_PID=""
 if [ -z "${BASE_URL:-}" ]; then
-  API_THROTTLE_RATE=100000/min EXPORT_THROTTLE_RATE=100000/min python manage.py runserver --noreload "$PORT" > "$LOG" 2>&1 &
+  API_THROTTLE_RATE=100000/min EXPORT_THROTTLE_RATE=100000/min SCORING_THROTTLE_RATE=100000/min python manage.py runserver --noreload "$PORT" > "$LOG" 2>&1 &
   SERVER_PID=$!
   trap 'kill "$SERVER_PID" 2>/dev/null' EXIT
 fi
@@ -125,6 +125,26 @@ check_csv "export: repeat-purchase scores" "/api/analytics/exports/repeat-purcha
 check_csv "export: CLV top tier" "/api/analytics/exports/clv.csv?tier=Top%2010%25" 584 "customer_id,tier,clv_6m_gbp,clv_12m_gbp"
 check "export with a bad filter" "/api/analytics/exports/clv.csv?tier=Nonsense" 400
 check "unknown export" "/api/analytics/exports/nothing.csv" 404
+
+check "cohort retention" "/api/analytics/cohorts/" 200 "d['last_complete_month']=='2018-08' and len(d['cohorts'])>=20 and all(m['active_pct'] is not None and 0<=m['active_pct']<=100 for c in d['cohorts'] for m in c['months']) and all(a['returned_by_customers']<=b['returned_by_customers'] for c in d['cohorts'] for a,b in zip(c['months'],c['months'][1:])) and all(m['returned_by_customers']<=c['customers'] for c in d['cohorts'] for m in c['months']) and 0<d['totals']['returned_in_a_later_month']<=2149 and 'marts' not in str(d) and 'staging' not in str(d)"
+
+echo "--- scoring new rows ---"
+check_post() {  # check_post LABEL URL BODY WANT_STATUS [CONDITION]
+  local label="$1" url="$2" body="$3" want="$4" cond="${5:-True}" out code resp
+  out=$(curl -s --max-time 120 -X POST -H 'Content-Type: application/json' -d "$body" -w $'\n%{http_code}' "$BASE$url")
+  code="${out##*$'\n'}"
+  resp="${out%$'\n'*}"
+  if [ "$code" != "$want" ]; then echo "FAIL $label: HTTP $code (expected $want)"; fail=1; return; fi
+  if [ "$want" = 200 ] && ! printf '%s' "$resp" | python -c "import sys, json; d = json.load(sys.stdin); sys.exit(0 if ($cond) else 1)" 2>/dev/null; then
+    echo "FAIL $label: the response content is not what was expected"; fail=1; return
+  fi
+  echo "ok   $label"
+}
+check "prediction input schema" "/api/predictions/input-schema/" 200 "len(d['features'])==17 and len(d['example_row'])==17 and [m['key'] for m in d['models']]==['logistic','lightgbm'] and d['limits']['max_rows']>0 and d['reference']['snapshot_date']=='2018-03-01' and 'marts' not in str(d) and 'pit_features' not in str(d)"
+SCORE_BODY=$(curl -s "$BASE/api/predictions/input-schema/" | python -c "import sys, json; d = json.load(sys.stdin); print(json.dumps({'model': 'both', 'rows': [{'id': 'smoke', 'features': d['example_row']}]}))")
+check_post "score an example row" "/api/predictions/score/" "$SCORE_BODY" 200 "d['count']==1 and d['results'][0]['id']=='smoke' and all(0<=d['results'][0][m]['score']<=1 and 0<=d['results'][0][m]['percentile']<=100 for m in ('logistic','lightgbm')) and d['reference']['snapshot_in_training_data'] is True"
+check_post "scoring rejects a negative value" "/api/predictions/score/" '{"rows":[{"features":{"order_days":-1}}]}' 400
+check_post "scoring rejects an empty request" "/api/predictions/score/" '{"rows":[]}' 400
 
 echo "--- CORS ---"
 if curl -si -H "Origin: https://demo.lovable.app" "$BASE/api/customers/?limit=1" | grep -qi '^access-control-allow-origin: https://demo.lovable.app'; then

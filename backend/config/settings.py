@@ -162,6 +162,8 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle"],
     "DEFAULT_THROTTLE_RATES": {
         "anon": "100000/min" if TESTING else os.getenv("API_THROTTLE_RATE", "120/min"),
+        # Scoring typed-in or parsed rows costs CPU, so it has its own, stricter limit.
+        "scoring": "100000/min" if TESTING else os.getenv("SCORING_THROTTLE_RATE", "30/min"),
         # CSV downloads read many rows, so they have a stricter limit of their own.
         "exports": "100000/min" if TESTING else os.getenv("EXPORT_THROTTLE_RATE", "10/min"),
     },
@@ -289,3 +291,11 @@ EXPORT_MAX_ROWS = int(os.getenv("EXPORT_MAX_ROWS", "100000"))
 
 # Lets browser code on another origin read these headers of a download.
 CORS_EXPOSE_HEADERS = ["Content-Disposition", "X-Export-Row-Count"]
+
+
+# --------------------------------------------------------------------------
+# Scoring of new rows (POST /api/predictions/score/)
+# --------------------------------------------------------------------------
+# A request with more rows than this, or a body larger than this many bytes, is refused.
+SCORE_MAX_ROWS = int(os.getenv("SCORE_MAX_ROWS", "2000"))
+SCORE_MAX_BODY_BYTES = int(os.getenv("SCORE_MAX_BODY_BYTES", "2000000"))
