@@ -115,7 +115,7 @@ def score_frame(df: pd.DataFrame, models: dict) -> pd.DataFrame:
 
 
 _cache: dict = {}
-_lock = threading.Lock()
+_lock = threading.RLock()
 
 
 def _cached(key, builder):

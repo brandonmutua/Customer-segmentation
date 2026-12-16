@@ -58,3 +58,9 @@ def post_worker_init(worker):
                 logger.exception("warm-up: %s failed; it will be built on the first request", name)
     finally:
         connections.close_all()  # do not leave an idle database connection on the main thread
+import faulthandler
+import signal
+
+def post_worker_init(worker):
+    # `kill -USR2 <worker pid>` prints every thread's stack to the container logs.
+    faulthandler.register(signal.SIGUSR2, all_threads=True)

@@ -1,4 +1,7 @@
-export const PAGE_SIZE = 25
+import { loadPageSizePreference } from './preferences'
+
+// Rows per page. Read once when the app loads, from the choice saved on the Settings page (25 by default).
+export const PAGE_SIZE = loadPageSizePreference()
 export const DEFAULT_ORDERING = 'customer_unique_id'
 
 /** Customer IDs are exactly 32 lowercase hexadecimal characters. */

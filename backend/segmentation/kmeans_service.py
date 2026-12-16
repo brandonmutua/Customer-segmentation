@@ -116,7 +116,7 @@ def _build_data() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 _cache = {"data": None, "loaded_at": 0.0}
-_lock = threading.Lock()
+_lock = threading.RLock()
 
 
 def get_data() -> tuple[pd.DataFrame, pd.DataFrame]:

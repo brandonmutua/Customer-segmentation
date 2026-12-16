@@ -106,7 +106,7 @@ def _fetch(sql: str) -> list[dict]:
 
 
 _cache: dict = {}
-_lock = threading.Lock()
+_lock = threading.RLock()
 
 
 def _cached(key, builder):

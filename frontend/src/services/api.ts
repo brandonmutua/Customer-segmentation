@@ -30,7 +30,7 @@ export class ApiError extends Error {
 }
 
 // Empty in development (the Vite proxy forwards /api to Django). Set VITE_API_BASE_URL for a deployed build.
-const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
+export const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
 
 type QueryValue = string | number | boolean | undefined
 

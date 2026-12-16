@@ -14,10 +14,8 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/insights', label: 'Insights' },
   { path: '/reports', label: 'Reports' },
   { path: '/data', label: 'Data management' },
-]
-
-// Pages that are not built yet, or that the backend does not support. They show no data.
-export const UNAVAILABLE_ITEMS: NavItem[] = [
-  { path: '/prediction-studio', label: 'Prediction Studio' },
   { path: '/settings', label: 'Settings' },
 ]
+
+// Pages that are not built yet. They show no data.
+export const UNAVAILABLE_ITEMS: NavItem[] = [{ path: '/prediction-studio', label: 'Prediction Studio' }]

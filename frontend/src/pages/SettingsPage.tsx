@@ -1,15 +1,18 @@
-import NotAvailable from '../components/NotAvailable'
+import ApiInfoCard from '../components/settings/ApiInfoCard'
+import PreferencesCard from '../components/settings/PreferencesCard'
 
 export default function SettingsPage() {
   return (
-    <NotAvailable
-      title="Settings"
-      summary="The API has no user accounts, so there are no personal settings to manage."
-      missing={[
-        { title: 'User accounts and sign-in', detail: 'The API is open and read-only by design.' },
-        { title: 'Saved preferences', detail: 'Nothing is stored per user.' },
-      ]}
-      note="The address of the API is fixed when the app is built, not chosen inside the app."
-    />
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold">Settings</h1>
+        <p className="mt-1 max-w-3xl text-sm text-slate-600">
+          The API has no user accounts, so there are no personal settings on the server. Below are the choices this app
+          keeps in your own browser, and how the API itself is limited.
+        </p>
+      </div>
+      <PreferencesCard />
+      <ApiInfoCard />
+    </div>
   )
 }

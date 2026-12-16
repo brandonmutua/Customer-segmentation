@@ -98,7 +98,7 @@ def _build_scored_frame() -> pd.DataFrame:
 # In-memory cache: the warehouse snapshot is static, so scoring once per 15 minutes
 # is enough. Each server process keeps its own copy (a few MB).
 _cache = {"frame": None, "loaded_at": 0.0}
-_lock = threading.Lock()
+_lock = threading.RLock()
 
 
 def get_scored_customers() -> pd.DataFrame:
