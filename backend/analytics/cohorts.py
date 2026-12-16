@@ -145,7 +145,10 @@ def build_cohorts(activity: list[dict], returns: list[dict], months: list[dict])
 
 
 def cohort_retention() -> dict:
+    # Resolved before the cache lock is taken: monthly_trend() is itself cached, and the lock is not reentrant.
+    months = monthly_trend()
+
     def build() -> dict:
-        return build_cohorts(_fetch(ACTIVITY_SQL), _fetch(RETURN_SQL), monthly_trend())
+        return build_cohorts(_fetch(ACTIVITY_SQL), _fetch(RETURN_SQL), months)
 
     return _cached("cohorts", build)

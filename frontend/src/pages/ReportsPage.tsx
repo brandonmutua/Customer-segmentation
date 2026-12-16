@@ -1,22 +1,18 @@
-import NotAvailable from '../components/NotAvailable'
+import CohortSection from '../components/reports/CohortSection'
+import ExportsSection from '../components/reports/ExportsSection'
 
 export default function ReportsPage() {
   return (
-    <NotAvailable
-      title="Reports"
-      summary="The backend has no export or reporting features."
-      missing={[
-        { title: 'Report export', detail: 'No endpoint returns a downloadable report or file (CSV or PDF).' },
-        {
-          title: 'Cohort analysis',
-          detail: 'No endpoint groups customers by when they first bought and follows them over time.',
-        },
-        { title: 'Saved or scheduled reports', detail: 'The API is read-only and stores nothing.' },
-      ]}
-      available={[
-        { label: 'Overview', to: '/', detail: 'Headline figures, monthly revenue and segment distributions.' },
-        { label: 'Insights', to: '/insights', detail: 'Generated findings, each with how it was measured and its caveat.' },
-      ]}
-    />
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-2xl font-semibold">Reports</h1>
+        <p className="mt-1 max-w-3xl text-sm text-slate-600">
+          Download the lists as CSV files, and see how customers who first bought in the same month came back over time.
+          Files are built when you ask for them and nothing is stored.
+        </p>
+      </div>
+      <ExportsSection />
+      <CohortSection />
+    </div>
   )
 }

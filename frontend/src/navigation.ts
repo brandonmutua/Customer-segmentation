@@ -10,14 +10,14 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/segmentation', label: 'Segmentation' },
   { path: '/predictions', label: 'Repeat purchase' },
   { path: '/clv', label: 'Customer lifetime value' },
-  { path: '/insights', label: 'Insights' },
-]
-
-// Pages for features the backend does not support. They explain what is missing and show no data.
-export const UNAVAILABLE_ITEMS: NavItem[] = [
-  { path: '/prediction-studio', label: 'Prediction Studio' },
   { path: '/retention', label: 'Retention' },
+  { path: '/insights', label: 'Insights' },
   { path: '/reports', label: 'Reports' },
   { path: '/data', label: 'Data management' },
+]
+
+// Pages that are not built yet, or that the backend does not support. They show no data.
+export const UNAVAILABLE_ITEMS: NavItem[] = [
+  { path: '/prediction-studio', label: 'Prediction Studio' },
   { path: '/settings', label: 'Settings' },
 ]

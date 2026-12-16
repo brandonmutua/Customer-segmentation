@@ -88,4 +88,6 @@ export interface SegmentListParams {
   segment: string
   limit: number
   offset: number
+  /** One of the RFM list orderings. Only the RFM list uses it. */
+  ordering?: string
 }

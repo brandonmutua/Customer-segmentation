@@ -16,7 +16,7 @@ export const getKMeansSummary = (signal?: AbortSignal) =>
 export const getRfmCustomers = (params: SegmentListParams, signal?: AbortSignal) =>
   apiGet<RfmListResponse>(
     '/api/segmentation/rfm/',
-    { segment: params.segment, limit: params.limit, offset: params.offset },
+    { segment: params.segment, limit: params.limit, offset: params.offset, ordering: params.ordering },
     signal,
   )
 

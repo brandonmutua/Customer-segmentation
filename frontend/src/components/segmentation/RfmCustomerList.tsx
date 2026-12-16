@@ -12,7 +12,7 @@ export default function RfmCustomerList({ segment, offset, onOffset }: SegmentLi
   return (
     <SegmentListCard
       title={`Customers in ${segment}`}
-      subtitle="Ordered by customer ID: the API offers no other sort order for this list. Scores run from 1 to 5, where 5 is best."
+      subtitle="Ordered by customer ID. The Retention page can sort the customers of the attention segments by spend or recency. Scores run from 1 to 5, where 5 is best."
       isPending={query.isPending}
       isError={query.isError}
       error={query.error}

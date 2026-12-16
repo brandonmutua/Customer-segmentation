@@ -1,37 +1,34 @@
-import NotAvailable from '../components/NotAvailable'
+import FreshnessCard from '../components/data/FreshnessCard'
+import ModelsCard from '../components/data/ModelsCard'
+import QualityCard from '../components/data/QualityCard'
+import { ClvSourceCard, OlistSourceCard } from '../components/data/SourceCards'
+import { useDataSources } from '../hooks/useReporting'
 
 export default function DataManagementPage() {
+  const query = useDataSources()
+  const notes = query.data?.notes ?? []
+
   return (
-    <NotAvailable
-      title="Data management"
-      summary="The backend does not manage datasets. It reads a fixed warehouse snapshot and fixed model files."
-      missing={[
-        { title: 'Uploads and imports', detail: 'No endpoint accepts datasets, and the API is read-only, so there is no upload history.' },
-        { title: 'Data quality status', detail: 'No endpoint reports data quality checks.' },
-        {
-          title: 'Last-update timestamp',
-          detail:
-            'No response says when the underlying data was refreshed. Snapshot dates are shown where they exist, but they describe the data, not when it was loaded.',
-        },
-        { title: 'List of datasets', detail: 'No endpoint lists the available datasets.' },
-      ]}
-      available={[
-        {
-          label: 'Overview',
-          to: '/',
-          detail: 'The Olist dataset name, its order period and record counts.',
-        },
-        {
-          label: 'Customer lifetime value',
-          to: '/clv',
-          detail: 'The Online Retail II dataset name, its period and the number of customers scored.',
-        },
-        {
-          label: 'Repeat purchase',
-          to: '/predictions',
-          detail: 'The snapshot dates the scores are computed for.',
-        },
-      ]}
-    />
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold">Data management</h1>
+        <p className="mt-1 max-w-3xl text-sm text-slate-600">
+          The data and models this app is built on, and whether basic consistency checks hold. This is a read-only
+          view: the app cannot upload, change or refresh data.
+        </p>
+      </div>
+      <FreshnessCard />
+      <QualityCard />
+      <OlistSourceCard />
+      <ClvSourceCard />
+      <ModelsCard />
+      {notes.length > 0 ? (
+        <ul className="list-disc space-y-1 pl-5 text-xs text-slate-500">
+          {notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   )
 }

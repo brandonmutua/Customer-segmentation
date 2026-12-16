@@ -84,3 +84,58 @@ export function describeError(error: unknown): string {
   }
   return 'Something went wrong.'
 }
+
+export interface DownloadedFile {
+  blob: Blob
+  filename: string
+  /** From the X-Export-Row-Count header, or null if the header is missing. */
+  rowCount: number | null
+}
+
+/** Anonymous GET that returns a file (a CSV download). Failures become ApiError, exactly like apiGet. */
+export async function apiGetFile(
+  path: string,
+  params?: Record<string, QueryValue>,
+  signal?: AbortSignal,
+): Promise<DownloadedFile> {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(params ?? {})) {
+    if (value !== undefined) query.set(key, String(value))
+  }
+  const qs = query.toString()
+  const url = `${BASE_URL}${path}${qs ? `?${qs}` : ''}`
+
+  let response: Response
+  try {
+    response = await fetch(url, { headers: { Accept: 'text/csv, application/json' }, signal })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw new ApiError(0, 'network_error', 'Could not reach the API. Is it running?', null, null)
+  }
+
+  if (!response.ok) {
+    let body: ApiErrorBody | null = null
+    try {
+      body = (await response.json()) as ApiErrorBody
+    } catch {
+      body = null
+    }
+    const retryHeader = Number(response.headers.get('Retry-After'))
+    throw new ApiError(
+      response.status,
+      body?.code ?? 'error',
+      body?.detail ?? `The API returned HTTP ${response.status}.`,
+      body,
+      Number.isFinite(retryHeader) && retryHeader > 0 ? retryHeader : null,
+    )
+  }
+
+  const disposition = response.headers.get('Content-Disposition') ?? ''
+  const name = /filename="([^"]+)"/.exec(disposition)
+  const count = response.headers.get('X-Export-Row-Count')
+  return {
+    blob: await response.blob(),
+    filename: name ? name[1] : 'export.csv',
+    rowCount: count !== null && /^\d+$/.test(count) ? Number(count) : null,
+  }
+}
