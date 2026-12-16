@@ -7,12 +7,11 @@ There is deliberately no admin site: the API is read-only and has no users, so e
 from django.urls import include, path
 
 from config.health import healthz
-
-from config.health import healthz
+from config.system import SystemInfoView
 
 urlpatterns = [
     path("healthz", healthz, name="healthz"),
-    path("healthz", healthz, name="healthz"),
+    path("api/system/", SystemInfoView.as_view(), name="system-info"),
     path("api/customers/", include("customers.urls")),
     path("api/segmentation/", include("segmentation.urls")),
     path("api/predictions/", include("predictions.urls")),
